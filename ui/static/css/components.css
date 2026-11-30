@@ -3115,7 +3115,8 @@
     }
   }
   .section-heading .section-heading__accent,
-  .hero-title .hero-title__accent {
+  .hero-title .hero-title__accent,
+  .partner-hero__title .hero-title__accent {
     color: #B33A18;
   }
   .body-copy--relaxed {
