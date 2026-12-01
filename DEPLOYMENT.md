@@ -61,6 +61,23 @@ Before enabling the VM:
 5. Review and apply a new plan.
 6. Confirm that `tabiri-web-backend` is healthy.
 
+### VM monitoring
+
+The VM startup script installs and enables the Google Cloud Ops Agent. It
+publishes guest memory metrics to Cloud Monitoring and host logs to Cloud
+Logging. Terraform also manages an HTTPS uptime check for
+`https://tabirianalytics.com/healthz`, an alert for failed checks, and an alert
+when VM memory usage stays above 85% for 10 minutes.
+
+Alert policies have no notification recipients by default. To receive notices,
+set `notification_channel_ids` in the untracked `terraform.tfvars` to existing
+Cloud Monitoring notification-channel resource names, such as
+`projects/PROJECT_ID/notificationChannels/CHANNEL_ID`.
+
+Changing the startup script requires replacing the VM. Review the plan for
+downtime and deletion-protection effects; after replacement, verify the VM is
+back in `tabiri-web-instance-group` before checking backend health.
+
 The HubSpot CRM integration stores its service key in
 `tabiri-hubspot-private-app-token`. Keep the service key out of source control,
 application logs, SQLite, and Terraform variables.

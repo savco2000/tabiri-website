@@ -6,6 +6,14 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y ca-certificates curl gnupg sqlite3
 
+if ! dpkg-query -s google-cloud-ops-agent >/dev/null 2>&1; then
+  curl -fsSLo /tmp/add-google-cloud-ops-agent-repo.sh \
+    https://dl.google.com/cloudagents/add-google-cloud-ops-agent-repo.sh
+  bash /tmp/add-google-cloud-ops-agent-repo.sh --also-install
+  rm -f /tmp/add-google-cloud-ops-agent-repo.sh
+fi
+systemctl enable --now google-cloud-ops-agent
+
 if ! command -v gcloud >/dev/null 2>&1; then
   curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg |
     gpg --dearmor --yes -o /usr/share/keyrings/cloud.google.gpg

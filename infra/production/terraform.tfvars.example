@@ -10,3 +10,6 @@ deploy_application = false
 release_object     = "releases/tabiri-web.tar.gz"
 release_sha256     = ""
 turnstile_site_key = ""
+
+# Use existing Cloud Monitoring channel resource names to receive alert notices.
+notification_channel_ids = []

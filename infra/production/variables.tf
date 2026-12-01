@@ -19,7 +19,7 @@ variable "zone" {
 variable "machine_type" {
   description = "Compute Engine machine type for the single application VM."
   type        = string
-  default     = "e2-small"
+  default     = "e2-micro"
 }
 
 variable "release_bucket_name" {
@@ -56,4 +56,10 @@ variable "deploy_application" {
   description = "Create the VM and attach it to the new backend service."
   type        = bool
   default     = false
+}
+
+variable "notification_channel_ids" {
+  description = "Existing Cloud Monitoring notification channel resource names; empty disables external notifications."
+  type        = list(string)
+  default     = []
 }
