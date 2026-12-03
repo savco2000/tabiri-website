@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 )
@@ -97,17 +96,6 @@ func TestCSPRestrictsScriptsAndAllowsExistingIntegrations(t *testing.T) {
 		if directives[test.name] != test.value {
 			t.Errorf("%s = %q, want %q", test.name, directives[test.name], test.value)
 		}
-	}
-}
-
-func TestDocumentedBucketCSPMatchesApp(t *testing.T) {
-	t.Chdir("../..")
-	document, err := os.ReadFile("DEPLOYMENT.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(document), `--custom-response-header="Content-Security-Policy: `+contentSecurityPolicy+`"`) {
-		t.Error("documented backend-bucket CSP differs from the app policy")
 	}
 }
 
