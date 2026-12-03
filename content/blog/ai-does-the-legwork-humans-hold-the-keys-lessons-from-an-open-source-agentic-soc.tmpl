@@ -1,0 +1,163 @@
+{{define "page-title"}}AI does the legwork, humans hold the keys: lessons from an open-source agentic SOC | Tabiri Analytics{{end}}
+{{define "page-description"}}Edwin Kairu examines what the Upanzi Network's open-source Agentic SOC Fleet teaches lean security teams about bounded AI triage, evidence-cited investigation and human-gated response.{{end}}
+{{define "open-graph-description"}}What an open-source agentic SOC built at CMU-Africa teaches small security teams: AI takes the first pass through the alert queue, shows its evidence, and leaves every decision to people.{{end}}
+{{define "open-graph-image"}}https://tabirianalytics.com/static/images/agentic-soc-humans-hold-keys.avif{{end}}
+
+{{define "main"}}
+<article class="article-page">
+    <section class="page-hero">
+        <div class="hero-overlay"></div>
+        <div class="article-hero__content">
+            <div class="article-back">
+                <a class="article-back__link" href="/blog">
+                    <span class="material-symbols-outlined icon-size-sm">arrow_back</span>
+                    Back to Blog
+                </a>
+            </div>
+            <div class="article-meta">
+                <span class="article-category">Cybersecurity</span>
+                <span>&bull;</span>
+                <time datetime="2026-12-03">December 3, 2026</time>
+                <span>&bull;</span>
+                <span>8 min read</span>
+            </div>
+            <h1 class="article-title">AI does the legwork, humans hold the keys: lessons from an open-source agentic SOC</h1>
+            <p class="article-summary">
+                A research fleet built for resource-constrained security teams shows what disciplined agentic security operations look like: bounded AI investigation, evidence behind every claim, and people making every decision that matters.
+            </p>
+            <div class="article-author">
+                <img alt="Edwin Kairu" class="article-author__avatar" width="56" height="56" src="/static/images/edwin_kairu_headshot.avif">
+                <div>
+                    <p class="article-author__name">Edwin Kairu</p>
+                    <p class="body-copy-small-compact">Co-Founder and CEO, Tabiri Analytics</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="article-content-section">
+        <div class="article-content">
+            <div class="article-cover">
+                <img alt="Security alerts flowing through bounded AI investigation to human analysts who approve every action" class="article-cover__image" width="1536" height="1024" src="/static/images/agentic-soc-humans-hold-keys.avif">
+            </div>
+
+            <div class="article-body">
+                <p class="body-copy-spaced">
+                    Across underserved markets, the teams protecting digital public infrastructure&mdash;national ID systems, payment rails, health and government platforms&mdash;are often a handful of people facing thousands of alerts a day on tight budgets. Most of those alerts are routine. The ones that matter get buried. Buying another alert source does not fix that. What these teams are missing is analyst capacity.
+                </p>
+                <p class="body-copy-spaced">
+                    That is the problem the Agentic SOC Fleet, an open-source project from the Upanzi Network research lab at Carnegie Mellon University Africa, was designed to answer. I co-authored it in my faculty role there, and it is worth studying for anyone deploying AI in security operations, because it demonstrates a discipline the industry badly needs: an AI agent that works through your existing tools, shows its evidence, and hands every decision to a human.
+                </p>
+
+                <h2 class="section-heading section-heading--spaced">A first pass through the queue, not an autonomous SOC</h2>
+                <p class="body-copy-spaced">
+                    The fleet's SIEM investigator takes the first pass through an Elastic Security alert queue. Every hour it groups new alerts by host and reaches a verdict. Alerts it judges benign or false positive are closed with a tag that keeps them reviewable, so nothing silently disappears. Hosts that look malicious or unclear get a deeper, multi-step investigation through read-only queries, and the result is a case in the analyst's own console with the full report and the query behind each statement cited.
+                </p>
+                <p class="body-copy-spaced">
+                    The boundary is explicit: only analysts close cases. The AI comments, cites and recommends; it does not decide. Analyst decisions are recorded and outrank earlier AI verdicts in later runs, so the system learns the environment's known-good activity from the people who know it best.
+                </p>
+
+                <div class="article-note">
+                    <p class="article-note__title">The design question that matters</p>
+                    <p class="article-note__text">
+                        Can an AI agent add real analyst capacity without ever being trusted with the keys? The fleet's answer is to bound what the agent can see, cap how long it can work, and gate everything it might change behind a human approval.
+                    </p>
+                </div>
+
+                <h2 class="section-heading section-heading--spaced">When logs are not enough, carry the case to the endpoint</h2>
+                <p class="body-copy-spaced">
+                    A SIEM sees the logs, but some answers only live on the machine itself. The fleet's second idea is to send the investigation to the endpoint under the same discipline. Each security node polls the orchestrator outbound over mutual TLS&mdash;no inbound ports, which means it works behind NAT and on unreliable links. When a case names its host, the node runs a small, tightly bounded investigation loop.
+                    The model chooses from a fixed set of typed, read-only collection tools covering processes, connections, logons, persistence and event logs. It never gets a shell, and hard limits cap its steps, tool calls and time.
+                </p>
+                <p class="body-copy-spaced">
+                    Remediation is a separate, gated service. An operator writes the action, and a single-use approval is bound to that exact action before anything runs. The agent can investigate; only people can act. Prompt injection is treated as a given, not an afterthought: alert and case text reach the node as untrusted data, so a poisoned alert can at worst mislead one report that an analyst then reads.
+                </p>
+
+                <div class="article-feature-grid">
+                    <article class="trust-card-no-hover group article-feature-card">
+                        <div class="card-heading-row">
+                            <div class="icon-tile icon-tile--inline"><span class="material-symbols-outlined">rule</span></div>
+                            <h3 class="heading-medium heading-medium--primary">Triage</h3>
+                        </div>
+                        <p class="body-copy-small">Group alerts by host, close the routine noise with reviewable tags, and escalate what looks malicious or unclear.</p>
+                    </article>
+                    <article class="trust-card-no-hover group article-feature-card">
+                        <div class="card-heading-row">
+                            <div class="icon-tile icon-tile--inline"><span class="material-symbols-outlined">manage_search</span></div>
+                            <h3 class="heading-medium heading-medium--primary">Investigate</h3>
+                        </div>
+                        <p class="body-copy-small">Run bounded, read-only evidence gathering in the SIEM and on the affected host, with the query behind every finding cited.</p>
+                    </article>
+                    <article class="trust-card-no-hover group article-feature-card">
+                        <div class="card-heading-row">
+                            <div class="icon-tile icon-tile--inline"><span class="material-symbols-outlined">fact_check</span></div>
+                            <h3 class="heading-medium heading-medium--primary">Verify</h3>
+                        </div>
+                        <p class="body-copy-small">Compare a scoped, authorized pentest agent's activity with the alerts your SOC raised, and measure what detection missed.</p>
+                    </article>
+                </div>
+
+                <h2 class="section-heading section-heading--spaced">Close the loop: test detection as often as infrastructure changes</h2>
+                <p class="body-copy-spaced">
+                    Most small teams get a penetration test once a year, if the budget allows. The fleet's third component is a pentest agent that turns a written scope into a structured assessment&mdash;reconnaissance, vulnerability identification, controlled exploitation and reporting. It does nothing until an operator supplies the scope, it documents a proven weakness rather than pressing further, and scanner hits stay marked unconfirmed until verified so the report separates noise from real findings.
+                </p>
+                <p class="body-copy-spaced">
+                    The part I find most valuable is the feedback loop: the agent's record of what it did is compared with the alerts the defensive side raised. Every assessment doubles as a detection-coverage measurement. A two-person team can now answer "would we have seen this?" after every major change instead of waiting for an annual engagement.
+                </p>
+
+                <blockquote class="article-quote">
+                    <p class="article-quote__text">"Small security teams don't need more alerts. They need more analysts."</p>
+                </blockquote>
+
+                <h2 class="section-heading section-heading--spaced">Constraint-driven design travels well</h2>
+                <p class="body-copy-spaced">
+                    The fleet was designed in Africa to address cybersecurity resource constraints on the continent, and those constraints shaped every choice. It runs on Elastic's free Basic license, with AI chat over SIEM data that would normally require an enterprise subscription. The default model runs locally, so no alert data has to leave the network&mdash;a hard requirement for many public-sector and regulated environments. Windows nodes need only the PowerShell already built into Windows, so there is no extra runtime to patch. Enrollment takes an orchestrator address and a secret; certificates arrive automatically.
+                </p>
+                <p class="body-copy-spaced">
+                    None of that is region-specific. A lean security team, an MSSP or an NGO anywhere faces the same arithmetic of too many alerts and too few analysts. The pattern underneath&mdash;a bounded agent working through existing tools, citing its evidence, with humans holding the keys&mdash;applies as readily to IT operations, fraud review and compliance monitoring as it does to the SOC.
+                </p>
+
+                <h2 class="section-heading section-heading--spaced">The standard we hold agentic security to</h2>
+                <p class="body-copy-spaced">
+                    At Tabiri Analytics, these are the same principles we insist on in our own managed security operations and agentic deployments: typed, read-only collection instead of open-ended shells; hard limits on steps, tool calls and time; untrusted-data handling for anything an attacker can influence; evidence cited for every claim; and approvals that bind a human to every action that changes a system. When a client asks whether AI belongs in their security operations, the honest answer is that it depends entirely on whether these boundaries exist. An agent that cannot show its evidence, or that can act without a named person approving the action, adds risk rather than capacity.
+                </p>
+                <p class="body-copy-spaced body-copy-spaced--extended">
+                    Agentic security is not about removing people from the loop. It is about giving a three-person team the first-pass coverage of a much larger one, while keeping judgment, context and accountability exactly where they belong.
+                </p>
+
+                <div class="article-note">
+                    <p class="article-note__title">A note on roles and attribution</p>
+                    <p class="article-note__text">
+                        The Agentic SOC Fleet is open-source research from the Upanzi Network lab at Carnegie Mellon University Africa, released under the MIT License, which I co-authored in my faculty role there. Tabiri Analytics is an independent company. This article discusses the public project's design; it does not imply that CMU-Africa or the Upanzi Network endorses Tabiri's commercial services.
+                    </p>
+                </div>
+
+                <h2 class="section-heading section-heading--spaced">References</h2>
+                <ul class="article-list" style="list-style: disc; padding-left: 1.5rem;">
+                    <li><a class="article-link" href="https://github.com/cylab-africa/agentic-soc-fleet" rel="noopener noreferrer" target="_blank">Agentic SOC Fleet on GitHub (MIT License)</a></li>
+                    <li><a class="article-link" href="https://www.linkedin.com/posts/edwinkairu_cybersecurity-agenticai-aiorchestration-share-7533230667610873856-IwWm" rel="noopener noreferrer" target="_blank">The SIEM AI Analyst: a first pass through the alert queue</a></li>
+                    <li><a class="article-link" href="https://www.linkedin.com/posts/edwinkairu_cybersecurity-agenticai-aiorchestration-share-7533555048115687424-nPdr" rel="noopener noreferrer" target="_blank">Sending the AI investigator to the endpoint</a></li>
+                    <li><a class="article-link" href="https://www.linkedin.com/posts/edwinkairu_cybersecurity-agenticai-aiorchestration-share-7533900378866724866-72Qv" rel="noopener noreferrer" target="_blank">A pentest agent that measures detection coverage</a></li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <section class="callout-section" id="agentic-soc-cta">
+        <div class="callout">
+            <div class="callout__overlay callout__overlay--adaptive"></div>
+            <div class="callout__content">
+                <p class="callout__eyebrow">Bounded Agents. Cited Evidence. Human Approval.</p>
+                <h2 class="callout__heading">Add analyst capacity <span>without handing over the keys</span></h2>
+                <p class="callout__description">
+                    Tabiri applies human-governed agentic operations to continuous monitoring and security testing, so lean teams get first-pass coverage while people keep every decision.
+                </p>
+                <div class="callout__actions">
+                    <a class="btn-primary" href="/managed-cybersecurity-services">Explore managed cybersecurity</a>
+                    <a class="btn-secondary" href="/penetration-testing">Explore penetration testing</a>
+                </div>
+            </div>
+        </div>
+    </section>
+</article>
+{{end}}
