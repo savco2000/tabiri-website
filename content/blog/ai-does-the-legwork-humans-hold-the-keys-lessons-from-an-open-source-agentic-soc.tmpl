@@ -19,7 +19,7 @@
                 <span>&bull;</span>
                 <time datetime="2026-12-03">December 3, 2026</time>
                 <span>&bull;</span>
-                <span>8 min read</span>
+                <span>9 min read</span>
             </div>
             <h1 class="article-title">AI does the legwork, humans hold the keys: lessons from an open-source agentic SOC</h1>
             <p class="article-summary">
@@ -43,18 +43,18 @@
 
             <div class="article-body">
                 <p class="body-copy-spaced">
-                    Across underserved markets, the teams protecting digital public infrastructure&mdash;national ID systems, payment rails, health and government platforms&mdash;are often a handful of people facing thousands of alerts a day on tight budgets. Most of those alerts are routine. The ones that matter get buried. Buying another alert source does not fix that. What these teams are missing is analyst capacity.
+                    Across underserved markets, the teams protecting digital public infrastructure - national ID systems, payment rails, health and government platforms - are often a handful of people facing thousands of alerts a day on tight budgets. Most of those alerts are routine. The ones that matter get buried. Buying another alert source does not fix that. What these teams are missing is analyst capacity.
                 </p>
                 <p class="body-copy-spaced">
-                    That is the problem the Agentic SOC Fleet, an open-source project from the Upanzi Network research lab at Carnegie Mellon University Africa, was designed to answer. I co-authored it in my faculty role there, and it is worth studying for anyone deploying AI in security operations, because it demonstrates a discipline the industry badly needs: an AI agent that works through your existing tools, shows its evidence, and hands every decision to a human.
+                    That is the problem the Agentic SOC Fleet, an open-source project from the Upanzi Network research lab at Carnegie Mellon University Africa, was designed to answer. I co-authored it in my faculty role there, where it runs as both an operational capability and a teaching artifact for a graduate security-operations course. It is worth studying for anyone deploying AI in security operations, because the repository documents a discipline the industry badly needs: an AI agent that works through your existing tools, shows its evidence, and hands every decision to a human.
                 </p>
 
                 <h2 class="section-heading section-heading--spaced">A first pass through the queue, not an autonomous SOC</h2>
                 <p class="body-copy-spaced">
-                    The fleet's SIEM investigator takes the first pass through an Elastic Security alert queue. Every hour it groups new alerts by host and reaches a verdict. Alerts it judges benign or false positive are closed with a tag that keeps them reviewable, so nothing silently disappears. Hosts that look malicious or unclear get a deeper, multi-step investigation through read-only queries, and the result is a case in the analyst's own console with the full report and the query behind each statement cited.
+                    The fleet's SIEM investigator takes the first pass through an Elastic Security alert queue. Every hour it groups new alerts by host and asks a model for a verdict per host. Alerts it judges benign or false positive are closed with a tag that keeps them reviewable, so nothing silently disappears. Hosts that look malicious or unclear get a deeper, multi-step investigation through read-only Elastic queries, and the result is a Kibana case tagged <code>ai-investigation</code> and <code>host:&lt;name&gt;</code>, with the full report and the query behind each statement cited. Both stages read and append a shared daily memory, so the morning's context carries into the afternoon's runs.
                 </p>
                 <p class="body-copy-spaced">
-                    The boundary is explicit: only analysts close cases. The AI comments, cites and recommends; it does not decide. Analyst decisions are recorded and outrank earlier AI verdicts in later runs, so the system learns the environment's known-good activity from the people who know it best.
+                    The boundary is explicit: analysts close cases; the fleet only adds comments. The AI cites and recommends; it does not decide. Analyst decisions are recorded and feed later runs, so the system learns the environment's known-good activity from the people who know it best.
                 </p>
 
                 <div class="article-note">
@@ -66,11 +66,13 @@
 
                 <h2 class="section-heading section-heading--spaced">When logs are not enough, carry the case to the endpoint</h2>
                 <p class="body-copy-spaced">
-                    A SIEM sees the logs, but some answers only live on the machine itself. The fleet's second idea is to send the investigation to the endpoint under the same discipline. Each security node polls the orchestrator outbound over mutual TLS&mdash;no inbound ports, which means it works behind NAT and on unreliable links. When a case names its host, the node runs a small, tightly bounded investigation loop.
-                    The model chooses from a fixed set of typed, read-only collection tools covering processes, connections, logons, persistence and event logs. It never gets a shell, and hard limits cap its steps, tool calls and time.
+                    A SIEM sees the logs, but some answers only live on the machine itself. The fleet's second idea is to send the investigation to the endpoint under the same discipline, with a routing step that refuses to guess: a case dispatcher matches each case to its security node by the host's machine ID, and a case that matches no node - or more than one - is logged as unroutable and nothing is sent. The node fetches its directive on its next poll, every five minutes by default, outbound over mutual TLS. Nodes open no inbound port, which means they work behind NAT and on unreliable links, and the orchestrator holds no host credentials: the evidence a node collects stays on the host, and only its findings travel back.
                 </p>
                 <p class="body-copy-spaced">
-                    Remediation is a separate, gated service. An operator writes the action, and a single-use approval is bound to that exact action before anything runs. The agent can investigate; only people can act. Prompt injection is treated as a given, not an afterthought: alert and case text reach the node as untrusted data, so a poisoned alert can at worst mislead one report that an analyst then reads.
+                    The investigation loop itself is deliberately small: single-turn model calls against a closed set of typed, read-only collection tools covering processes, connections, logons, persistence and event logs. The model never gets a shell, and hard limits cap its steps, tool calls and time. Two details show the level of care. A report may cite only queries that actually ran - a failed query cannot quietly become evidence of absence - and each report states what it could not determine. And prompt injection is treated as a given, not an afterthought: alert and case text reach the node inside a delimited untrusted-data block, with only the orchestrator's objective trusted, so a poisoned alert can at worst mislead one report that an analyst then reads.
+                </p>
+                <p class="body-copy-spaced">
+                    Remediation never comes from a model on its own. An operator writes the action, and the orchestrator mints a single-use approval cryptographically bound to that exact action with the node's key - a step that takes the operator's own password. The node's executor checks the action against local policy, honors the approval once, and runs dry by default until an operator deliberately makes it live. The agent can investigate; only people can act.
                 </p>
 
                 <div class="article-feature-grid">
@@ -99,10 +101,10 @@
 
                 <h2 class="section-heading section-heading--spaced">Close the loop: test detection as often as infrastructure changes</h2>
                 <p class="body-copy-spaced">
-                    Most small teams get a penetration test once a year, if the budget allows. The fleet's third component is a pentest agent that turns a written scope into a structured assessment&mdash;reconnaissance, vulnerability identification, controlled exploitation and reporting. It does nothing until an operator supplies the scope, it documents a proven weakness rather than pressing further, and scanner hits stay marked unconfirmed until verified so the report separates noise from real findings.
+                    Most small teams get a penetration test once a year, if the budget allows. The fleet's third component is a pentest agent that turns a written scope into a structured assessment - reconnaissance, vulnerability identification including Greenbone/OpenVAS scans, controlled exploitation and reporting. It ships with no default target and is inert until an operator supplies the scope, it documents a proven weakness rather than pressing further, and scanner hits stay marked unconfirmed until verified so the report separates noise from real findings.
                 </p>
                 <p class="body-copy-spaced">
-                    The part I find most valuable is the feedback loop: the agent's record of what it did is compared with the alerts the defensive side raised. Every assessment doubles as a detection-coverage measurement. A two-person team can now answer "would we have seen this?" after every major change instead of waiting for an annual engagement.
+                    The part I find most valuable is the feedback loop. The agent keeps an engagement record of everything it did, and that authorized activity lands in the SIEM as ordinary telemetry. Comparing the engagement record with the detections that actually fired turns every assessment into a detection-coverage measurement. A two-person team can now answer "would we have seen this?" after every major change instead of waiting for an annual engagement.
                 </p>
 
                 <blockquote class="article-quote">
@@ -111,10 +113,10 @@
 
                 <h2 class="section-heading section-heading--spaced">Constraint-driven design travels well</h2>
                 <p class="body-copy-spaced">
-                    The fleet was designed in Africa to address cybersecurity resource constraints on the continent, and those constraints shaped every choice. It runs on Elastic's free Basic license, with AI chat over SIEM data that would normally require an enterprise subscription. The default model runs locally, so no alert data has to leave the network&mdash;a hard requirement for many public-sector and regulated environments. Windows nodes need only the PowerShell already built into Windows, so there is no extra runtime to patch. Enrollment takes an orchestrator address and a secret; certificates arrive automatically.
+                    The fleet was designed in Africa to address cybersecurity resource constraints on the continent, and those constraints shaped every choice. It runs on Elastic's free Basic license, with AI chat over SIEM data that would normally require an enterprise subscription. The default model runs locally, so no alert data has to leave the network - a hard requirement for many public-sector and regulated environments. Windows nodes need only the PowerShell already built into Windows, so there is no extra runtime to patch. Enrolling a node takes the orchestrator's address and an enrollment secret that both sides prove knowledge of but never send; certificates and credentials arrive automatically, and no password is stored anywhere in the fleet.
                 </p>
                 <p class="body-copy-spaced">
-                    None of that is region-specific. A lean security team, an MSSP or an NGO anywhere faces the same arithmetic of too many alerts and too few analysts. The pattern underneath&mdash;a bounded agent working through existing tools, citing its evidence, with humans holding the keys&mdash;applies as readily to IT operations, fraud review and compliance monitoring as it does to the SOC.
+                    None of that is region-specific. A lean security team, an MSSP or an NGO anywhere faces the same arithmetic of too many alerts and too few analysts. The pattern underneath - a bounded agent working through existing tools, citing its evidence, with humans holding the keys - applies as readily to IT operations, fraud review and compliance monitoring as it does to the SOC.
                 </p>
 
                 <h2 class="section-heading section-heading--spaced">The standard we hold agentic security to</h2>
@@ -135,6 +137,7 @@
                 <h2 class="section-heading section-heading--spaced">References</h2>
                 <ul class="article-list" style="list-style: disc; padding-left: 1.5rem;">
                     <li><a class="article-link" href="https://github.com/cylab-africa/agentic-soc-fleet" rel="noopener noreferrer" target="_blank">Agentic SOC Fleet on GitHub (MIT License)</a></li>
+                    <li><a class="article-link" href="https://github.com/cylab-africa/agentic-soc-fleet/blob/v0.2-dev/docs/01-introduction.md" rel="noopener noreferrer" target="_blank">Fleet architecture and data flow (deployment guide)</a></li>
                     <li><a class="article-link" href="https://www.linkedin.com/posts/edwinkairu_cybersecurity-agenticai-aiorchestration-share-7533230667610873856-IwWm" rel="noopener noreferrer" target="_blank">The SIEM AI Analyst: a first pass through the alert queue</a></li>
                     <li><a class="article-link" href="https://www.linkedin.com/posts/edwinkairu_cybersecurity-agenticai-aiorchestration-share-7533555048115687424-nPdr" rel="noopener noreferrer" target="_blank">Sending the AI investigator to the endpoint</a></li>
                     <li><a class="article-link" href="https://www.linkedin.com/posts/edwinkairu_cybersecurity-agenticai-aiorchestration-share-7533900378866724866-72Qv" rel="noopener noreferrer" target="_blank">A pentest agent that measures detection coverage</a></li>
