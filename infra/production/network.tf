@@ -14,6 +14,33 @@ resource "google_compute_subnetwork" "web" {
   private_ip_google_access = true
 }
 
+resource "google_compute_router" "web" {
+  name    = "tabiri-web-router"
+  region  = var.region
+  network = google_compute_network.web.id
+}
+
+# Egress-only internet access for the VM, which has no external IP and
+# receives inbound traffic exclusively through the load balancer.
+resource "google_compute_router_nat" "web" {
+  name   = "tabiri-web-nat"
+  router = google_compute_router.web.name
+  region = var.region
+
+  nat_ip_allocate_option             = "AUTO_ONLY"
+  source_subnetwork_ip_ranges_to_nat = "LIST_OF_SUBNETWORKS"
+
+  subnetwork {
+    name                    = google_compute_subnetwork.web.id
+    source_ip_ranges_to_nat = ["ALL_IP_RANGES"]
+  }
+
+  log_config {
+    enable = true
+    filter = "ERRORS_ONLY"
+  }
+}
+
 resource "google_compute_firewall" "load_balancer" {
   name      = "tabiri-web-allow-load-balancer"
   network   = google_compute_network.web.name

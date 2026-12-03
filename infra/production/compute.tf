@@ -22,12 +22,10 @@ resource "google_compute_instance" "web" {
     mode        = "READ_WRITE"
   }
 
+  # No access_config: the VM has no external IP. Inbound traffic arrives via
+  # the load balancer and outbound traffic egresses through Cloud NAT.
   network_interface {
     subnetwork = google_compute_subnetwork.web.id
-
-    access_config {
-      network_tier = "PREMIUM"
-    }
   }
 
   service_account {
@@ -68,6 +66,9 @@ resource "google_compute_instance" "web" {
   }
 
   depends_on = [
+    # Ensure NAT egress exists before the external IP is removed so the VM
+    # never loses outbound connectivity (HubSpot sync, Turnstile verification).
+    google_compute_router_nat.web,
     google_secret_manager_secret_iam_member.form_hmac_reader,
     google_secret_manager_secret_iam_member.hubspot_service_key_reader,
     google_secret_manager_secret_iam_member.turnstile_reader,
