@@ -79,12 +79,24 @@ resource "google_compute_instance" "web" {
 resource "google_compute_instance_group" "web" {
   count = var.deploy_application ? 1 : 0
 
-  name      = "tabiri-web-instance-group"
-  zone      = var.zone
-  instances = [google_compute_instance.web[0].id]
+  name = "tabiri-web-instance-group"
+  zone = var.zone
 
   named_port {
     name = "http"
     port = 4000
   }
+}
+
+# Membership is managed separately so a VM replacement forces this resource
+# to be recreated, re-adding the new instance to the group in the same apply.
+# Managing membership through the group's own instances list breaks on
+# replacement: the instance URL is unchanged, so Terraform plans no update
+# while Compute Engine silently drops the deleted VM from the group.
+resource "google_compute_instance_group_membership" "web" {
+  count = var.deploy_application ? 1 : 0
+
+  zone           = var.zone
+  instance_group = google_compute_instance_group.web[0].name
+  instance       = google_compute_instance.web[0].self_link
 }

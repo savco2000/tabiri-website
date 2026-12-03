@@ -95,8 +95,11 @@ Cloud Monitoring notification-channel resource names, such as
 `projects/PROJECT_ID/notificationChannels/CHANNEL_ID`.
 
 Changing the startup script requires replacing the VM. Review the plan for
-downtime and deletion-protection effects; after replacement, verify the VM is
-back in `tabiri-web-instance-group` before checking backend health.
+downtime and deletion-protection effects. Group membership is managed by a
+`google_compute_instance_group_membership` resource that is recreated with
+the VM, so the same apply re-adds the new instance to
+`tabiri-web-instance-group`; still confirm membership before checking
+backend health.
 
 The HubSpot CRM integration stores its service key in
 `tabiri-hubspot-private-app-token`. Keep the service key out of source control,
