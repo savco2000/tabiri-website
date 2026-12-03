@@ -11,7 +11,7 @@ func (app *application) routes() http.Handler {
 
 	fileServer := http.FileServer(neuteredFileSystem{http.Dir(app.cfg.staticDir)})
 	mux.Handle("GET /static", http.NotFoundHandler())
-	mux.Handle("GET /static/", http.StripPrefix("/static", fileServer))
+	mux.Handle("GET /static/", staticCacheControl(http.StripPrefix("/static", fileServer)))
 
 	mux.Handle("GET /robots.txt", app.discoveryFile("robots.txt", "text/plain; charset=utf-8", "public, max-age=3600"))
 	mux.Handle("GET /sitemap.xml", app.discoveryFile("sitemap.xml", "application/xml; charset=utf-8", "public, max-age=3600"))
@@ -74,6 +74,42 @@ func (app *application) routes() http.Handler {
 		mux.ServeHTTP(w, r)
 	})
 	return app.middleware(dispatch)
+}
+
+// staticCacheControl marks successful static asset responses as cacheable by
+// browsers and Cloud CDN. Error responses stay uncached so a missing asset is
+// not remembered for the full TTL after it ships in a later release.
+func staticCacheControl(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(&staticCacheWriter{ResponseWriter: w}, r)
+	})
+}
+
+type staticCacheWriter struct {
+	http.ResponseWriter
+	wrote bool
+}
+
+func (w *staticCacheWriter) WriteHeader(status int) {
+	if !w.wrote {
+		w.wrote = true
+		switch status {
+		case http.StatusOK, http.StatusPartialContent, http.StatusNotModified:
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+		}
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *staticCacheWriter) Write(data []byte) (int, error) {
+	if !w.wrote {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(data)
+}
+
+func (w *staticCacheWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
 }
 
 type neuteredFileSystem struct {

@@ -21,6 +21,26 @@ resource "google_compute_backend_service" "web" {
   load_balancing_scheme = "EXTERNAL"
   health_checks         = [google_compute_health_check.web.id]
 
+  # Cache static assets (JS, CSS, images, fonts) at the edge. CACHE_ALL_STATIC
+  # never caches text/html or Set-Cookie responses, so pages, forms, and
+  # Turnstile tokens are unaffected. serve_while_stale keeps assets available
+  # while the VM is replaced during releases.
+  enable_cdn = true
+
+  cdn_policy {
+    cache_mode        = "CACHE_ALL_STATIC"
+    client_ttl        = 3600
+    default_ttl       = 3600
+    max_ttl           = 86400
+    serve_while_stale = 86400
+
+    cache_key_policy {
+      include_host         = true
+      include_protocol     = true
+      include_query_string = true
+    }
+  }
+
   dynamic "backend" {
     for_each = var.deploy_application ? [google_compute_instance_group.web[0].id] : []
 

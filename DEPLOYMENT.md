@@ -61,6 +61,26 @@ Before enabling the VM:
 5. Review and apply a new plan.
 6. Confirm that `tabiri-web-backend` is healthy.
 
+### Static asset caching
+
+Cloud CDN is enabled on `tabiri-web-backend` with `CACHE_ALL_STATIC`: edge
+POPs cache static MIME types (JS, CSS, images, fonts) for up to an hour, while
+HTML pages and any response carrying `Set-Cookie` are never cached. The Go app
+marks successful `/static/` responses `public, max-age=3600`; error responses
+stay uncached. `serve_while_stale` keeps cached assets available while the VM
+is replaced during releases.
+
+Static asset filenames are not fingerprinted, so after deploying a release
+that changes anything under `ui/static/`, invalidate the cached copies:
+
+```bash
+gcloud compute url-maps invalidate-cdn-cache tabirianalytics-map \
+  --project=tabiri-public-sites --path='/static/*'
+```
+
+Invalidation completes within a few minutes; browsers may hold their own copy
+for up to the one-hour `max-age` after that.
+
 ### VM monitoring
 
 The VM startup script installs and enables the Google Cloud Ops Agent. It

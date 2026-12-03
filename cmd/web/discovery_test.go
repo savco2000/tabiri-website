@@ -52,6 +52,28 @@ func TestDiscoveryEndpoints(t *testing.T) {
 	}
 }
 
+func TestStaticAssetCacheControl(t *testing.T) {
+	app, _ := newTestApplication(t)
+
+	response := httptest.NewRecorder()
+	app.routes().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/static/js/analytics.js", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("got status %d, want 200", response.Code)
+	}
+	if got := response.Header().Get("Cache-Control"); got != "public, max-age=3600" {
+		t.Errorf("got cache control %q, want \"public, max-age=3600\"", got)
+	}
+
+	response = httptest.NewRecorder()
+	app.routes().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/static/js/does-not-exist.js", nil))
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("got status %d, want 404", response.Code)
+	}
+	if got := response.Header().Get("Cache-Control"); got != "" {
+		t.Errorf("404 response has cache control %q; missing assets must stay uncached", got)
+	}
+}
+
 func TestSitemapCoversPublishedPagesAndBlogPosts(t *testing.T) {
 	app, _ := newTestApplication(t)
 	var sitemap struct {
