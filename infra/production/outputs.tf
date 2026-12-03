@@ -25,8 +25,7 @@ output "secret_names" {
 output "existing_routing" {
   description = "Production edge resources managed by Terraform."
   value = {
-    backend_bucket = data.google_compute_backend_bucket.existing_static_site.self_link
-    https_proxy    = google_compute_target_https_proxy.production.self_link
-    url_map        = google_compute_url_map.production.self_link
+    https_proxy = google_compute_target_https_proxy.production.self_link
+    url_map     = google_compute_url_map.production.self_link
   }
 }

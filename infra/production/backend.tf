@@ -81,7 +81,3 @@ resource "google_compute_backend_service" "google_tag_gateway" {
 
   depends_on = [google_compute_global_network_endpoint.google_tag_gateway]
 }
-
-data "google_compute_backend_bucket" "existing_static_site" {
-  name = "tabirianalytics-backend"
-}
