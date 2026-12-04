@@ -2,6 +2,7 @@ package main
 
 import (
 	"html/template"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -53,6 +54,34 @@ func TestBlogPostRendersForEverySlug(t *testing.T) {
 			}
 			if strings.Contains(body, ".html\"") {
 				t.Error("response contains a stale .html link")
+			}
+		})
+	}
+}
+
+func TestBlogPostOpenGraphImagesAreServedAsJPEG(t *testing.T) {
+	app, _ := newTestApplication(t)
+	const siteOrigin = "https://tabirianalytics.com"
+
+	for _, slug := range blogPostSlugs(t) {
+		t.Run(slug, func(t *testing.T) {
+			imageURL, err := blogMetadata(app.templates.blogs[slug], "open-graph-image")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.HasPrefix(imageURL, siteOrigin+"/static/images/") || !strings.HasSuffix(imageURL, ".jpg") {
+				t.Fatalf("Open Graph image URL %q must use the static JPEG path", imageURL)
+			}
+
+			response := getPage(app, strings.TrimPrefix(imageURL, siteOrigin))
+			if response.Code != http.StatusOK {
+				t.Fatalf("social image got status %d, want %d", response.Code, http.StatusOK)
+			}
+			if got := response.Header().Get("Content-Type"); got != "image/jpeg" {
+				t.Errorf("social image content type = %q, want image/jpeg", got)
+			}
+			if _, err := jpeg.DecodeConfig(response.Body); err != nil {
+				t.Errorf("social image is not a valid JPEG: %v", err)
 			}
 		})
 	}
