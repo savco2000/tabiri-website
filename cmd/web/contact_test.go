@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"html/template"
+	"image/jpeg"
 	"io"
 	"log/slog"
 	"net/http"
@@ -307,14 +308,24 @@ func TestRapidExposureTriagePageExplainsAuthorizationAndNextSteps(t *testing.T) 
 	if response.Code != http.StatusOK {
 		t.Fatalf("got status %d, want %d", response.Code, http.StatusOK)
 	}
+	imageResponse := getPage(app, "/static/images/rapid-exposure-triage-social.jpg")
+	if imageResponse.Code != http.StatusOK {
+		t.Fatalf("social image got status %d, want %d", imageResponse.Code, http.StatusOK)
+	}
+	if got := imageResponse.Header().Get("Content-Type"); got != "image/jpeg" {
+		t.Errorf("social image content type = %q, want image/jpeg", got)
+	}
+	if _, err := jpeg.DecodeConfig(imageResponse.Body); err != nil {
+		t.Errorf("social image is not a valid JPEG: %v", err)
+	}
 	for _, expected := range []string{
 		"Rapid Exposure",
 		"When vulnerability research moves faster, response needs to keep pace.",
 		"Tabiri uses AI-assisted workflows to turn relevant advisories into focused, authorized checks",
 		"written authorization",
 		`material-symbols-outlined">description</span>`,
-		`<meta property="og:image" content="https://tabirianalytics.com/static/images/rapid-exposure-triage-social.avif">`,
-		`<meta name="twitter:image" content="https://tabirianalytics.com/static/images/rapid-exposure-triage-social.avif">`,
+		`<meta property="og:image" content="https://tabirianalytics.com/static/images/rapid-exposure-triage-social.jpg">`,
+		`<meta name="twitter:image" content="https://tabirianalytics.com/static/images/rapid-exposure-triage-social.jpg">`,
 		`src="/static/images/rapid-exposure-triage-social.avif"`,
 		"A matching business email and web domain can help verify a relationship, but it does not establish permission to test.",
 		"An inquiry does not begin testing or grant permission to test.",
