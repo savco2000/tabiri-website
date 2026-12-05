@@ -48,6 +48,7 @@ var pageSpecs = map[string]pageSpec{
 		description:          "Return capacity to your team with secure Digital Employees that handle repetitive workflows under human oversight, policy guardrails, and auditable controls.",
 		openGraphDescription: "Deploy secure, agentic AI teammates for operations, service, and compliance-intensive environments.",
 		canonicalURL:         "https://tabirianalytics.com/digital-employees",
+		openGraphImage:       "https://tabirianalytics.com/static/images/digital-employees-hero.jpg",
 		currentPage:          "digital-employees",
 	},
 	"operational-assessment": {
@@ -56,6 +57,7 @@ var pageSpecs = map[string]pageSpec{
 		description:          "Turn cybersecurity uncertainty into a prioritized improvement roadmap with an adaptive operational assessment across six essential security domains.",
 		openGraphDescription: "Turn structured responses across six cybersecurity domains into a clear view of operational maturity with Tabiri Analytics Management Systems.",
 		canonicalURL:         "https://tabirianalytics.com/operational-assessment",
+		openGraphImage:       "https://tabirianalytics.com/static/images/operational-assessment-hero.jpg",
 		currentPage:          "operational-assessment",
 	},
 	"penetration-testing": {
@@ -64,6 +66,7 @@ var pageSpecs = map[string]pageSpec{
 		description:          "Find exploitable weaknesses faster with engineer-led, agent-assisted penetration testing, validated findings, same-day escalation, and compliance-ready evidence.",
 		openGraphDescription: "Get evidence-backed findings, practical remediation guidance, and compliance-ready reporting from an engineer-led penetration test.",
 		canonicalURL:         "https://tabirianalytics.com/penetration-testing",
+		openGraphImage:       "https://tabirianalytics.com/static/images/penetration-testing-hero.jpg",
 		currentPage:          "penetration-testing",
 	},
 	"rapid-exposure-triage": {
@@ -81,6 +84,7 @@ var pageSpecs = map[string]pageSpec{
 		description:          "Protect networks and endpoints with 24/7 telemetry, AI-assisted threat triage, controlled containment, and engineer-led managed cybersecurity services.",
 		openGraphDescription: "Turn continuous security telemetry into prioritized investigation, controlled response, and evidence your team can act on.",
 		canonicalURL:         "https://tabirianalytics.com/managed-cybersecurity-services",
+		openGraphImage:       "https://tabirianalytics.com/static/images/managed-cybersecurity-services-hero.jpg",
 		currentPage:          "managed-cybersecurity-services",
 	},
 	"cybersecurity-insurance": {
@@ -89,6 +93,7 @@ var pageSpecs = map[string]pageSpec{
 		description:          "Prepare for cyber insurance with Tabiri's penetration testing, continuous monitoring, and practical risk remediation services.",
 		openGraphDescription: "Combine cyber risk transfer with evidence-led security testing and continuous monitoring designed to reduce the likelihood and impact of a breach.",
 		canonicalURL:         "https://tabirianalytics.com/cybersecurity-insurance",
+		openGraphImage:       "https://tabirianalytics.com/static/images/cybersecurity-insurance-hero.jpg",
 		currentPage:          "cybersecurity-insurance",
 	},
 	"data-protection": {

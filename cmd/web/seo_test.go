@@ -2,9 +2,13 @@ package main
 
 import (
 	"fmt"
+	"image"
+	_ "image/jpeg"
 	"net/http"
 	"strings"
 	"testing"
+
+	"golang.org/x/net/html"
 )
 
 func TestPublicPagesHavePageSpecificCanonicalURLs(t *testing.T) {
@@ -49,6 +53,98 @@ func TestPublicPagesHavePageSpecificCanonicalURLs(t *testing.T) {
 			}
 			if strings.Count(response.Body.String(), openGraphTag) != 1 {
 				t.Errorf("response must contain exactly one Open Graph URL for %s", test.canonical)
+			}
+		})
+	}
+}
+
+func TestSolutionPagesHaveHeroAndSocialImages(t *testing.T) {
+	app, _ := newTestApplication(t)
+	tests := []struct {
+		path, hero, social, contentType string
+	}{
+		{"/digital-employees", "/static/images/digital-employees-hero.avif", "/static/images/digital-employees-hero.jpg", "image/jpeg"},
+		{"/operational-assessment", "/static/images/operational-assessment-hero.avif", "/static/images/operational-assessment-hero.jpg", "image/jpeg"},
+		{"/penetration-testing", "/static/images/penetration-testing-hero.avif", "/static/images/penetration-testing-hero.jpg", "image/jpeg"},
+		{"/managed-cybersecurity-services", "/static/images/managed-cybersecurity-services-hero.avif", "/static/images/managed-cybersecurity-services-hero.jpg", "image/jpeg"},
+		{"/cybersecurity-insurance", "/static/images/cybersecurity-insurance-hero.avif", "/static/images/cybersecurity-insurance-hero.jpg", "image/jpeg"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.path, func(t *testing.T) {
+			response := getPage(app, test.path)
+			if response.Code != http.StatusOK {
+				t.Fatalf("page status = %d, want %d", response.Code, http.StatusOK)
+			}
+			body := response.Body.String()
+			heroStart := strings.Index(body, `<section class="page-hero"`)
+			if heroStart == -1 {
+				t.Fatal("page has no hero section")
+			}
+			heroEnd := strings.Index(body[heroStart:], "</section>")
+			if heroEnd == -1 {
+				t.Fatal("hero section is not closed")
+			}
+			hero := body[heroStart : heroStart+heroEnd]
+			for _, expected := range []string{`class="hero-split"`, `src="` + test.hero + `"`, `fetchpriority="high"`} {
+				if !strings.Contains(hero, expected) {
+					t.Errorf("hero does not contain %q", expected)
+				}
+			}
+			doc, err := html.Parse(strings.NewReader(hero + "</section>"))
+			if err != nil {
+				t.Fatalf("parse hero: %v", err)
+			}
+			var split *html.Node
+			var findSplit func(*html.Node)
+			findSplit = func(node *html.Node) {
+				for _, attr := range node.Attr {
+					if attr.Key == "class" && attr.Val == "hero-split" {
+						split = node
+					}
+				}
+				for child := node.FirstChild; child != nil; child = child.NextSibling {
+					findSplit(child)
+				}
+			}
+			findSplit(doc)
+			if split == nil {
+				t.Fatal("hero split not found")
+			}
+			children := map[string]bool{}
+			for child := split.FirstChild; child != nil; child = child.NextSibling {
+				for _, attr := range child.Attr {
+					if attr.Key == "class" {
+						children[attr.Val] = true
+					}
+				}
+			}
+			if !children["hero-split__copy"] || !children["hero-split__visual"] {
+				t.Error("hero copy and visual must be direct children of the split layout")
+			}
+			imageURL := "https://tabirianalytics.com" + test.social
+			for _, expected := range []string{
+				`<meta property="og:image" content="` + imageURL + `">`,
+				`<meta name="twitter:image" content="` + imageURL + `">`,
+				`<meta name="twitter:card" content="summary_large_image">`,
+			} {
+				if strings.Count(body, expected) != 1 {
+					t.Errorf("page must contain exactly one %q", expected)
+				}
+			}
+			heroResponse := getPage(app, test.hero)
+			if heroResponse.Code != http.StatusOK || heroResponse.Header().Get("Content-Type") != "image/avif" {
+				t.Errorf("hero image: status = %d, content type = %q", heroResponse.Code, heroResponse.Header().Get("Content-Type"))
+			}
+			socialResponse := getPage(app, test.social)
+			if socialResponse.Code != http.StatusOK || socialResponse.Header().Get("Content-Type") != test.contentType {
+				t.Fatalf("social image: status = %d, content type = %q", socialResponse.Code, socialResponse.Header().Get("Content-Type"))
+			}
+			config, _, err := image.DecodeConfig(socialResponse.Body)
+			if err != nil {
+				t.Errorf("social image cannot be decoded: %v", err)
+			} else if config.Width < 1200 || config.Height < 630 {
+				t.Errorf("social image dimensions = %dx%d, want at least 1200x630", config.Width, config.Height)
 			}
 		})
 	}

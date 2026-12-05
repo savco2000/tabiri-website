@@ -843,6 +843,20 @@
       justify-content: flex-start;
     }
   }
+  @media (width >= 40rem) {
+    .hero-actions--paired {
+      display: grid;
+      width: 100%;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      & :is(.btn-primary, .btn-secondary) {
+        width: 100%;
+        min-width: 0;
+        padding-inline: 1rem;
+        text-align: center;
+      }
+    }
+  }
   .article-page {
     padding-bottom: 3rem;
   }
