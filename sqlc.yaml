@@ -1,9 +1,8 @@
 version: "2"
 sql:
-  - engine: "sqlite"
+  - engine: "postgresql"
     queries: "internal/database/queries.sql"
     schema:
-      - "internal/database/schema.sql"
       - "internal/database/lead_submissions.sql"
     gen:
       go:

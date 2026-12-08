@@ -13,7 +13,7 @@ import (
 type config struct {
 	addr                  string
 	staticDir             string
-	dbPath                string
+	dbURL                 string
 	environment           string
 	logLevel              string
 	readHeaderTimeout     time.Duration
@@ -58,7 +58,12 @@ func loadConfig(args []string) (*config, error) {
 	flags := flag.NewFlagSet("tabiri-web", flag.ContinueOnError)
 	flags.StringVar(&cfg.addr, "addr", ":4000", "HTTP network address")
 	flags.StringVar(&cfg.staticDir, "static-dir", "./ui/static", "Path to static assets")
-	flags.StringVar(&cfg.dbPath, "db-path", "./tabiri.db", "Path to SQLite database")
+	flags.StringVar(
+		&cfg.dbURL,
+		"db-url",
+		envOrDefault("DATABASE_URL", "postgres://tabiri:tabiri@localhost:5432/tabiri?sslmode=disable"),
+		"PostgreSQL connection URL",
+	)
 	flags.StringVar(&cfg.environment, "environment", environment, "Application environment")
 	flags.StringVar(&cfg.logLevel, "log-level", "info", "Log level: debug, info, warn, or error")
 	flags.DurationVar(&cfg.readHeaderTimeout, "read-header-timeout", 5*time.Second, "HTTP header read timeout")
@@ -83,8 +88,8 @@ func loadConfig(args []string) (*config, error) {
 	if cfg.staticDir == "" {
 		return nil, fmt.Errorf("static-dir must not be empty")
 	}
-	if cfg.dbPath == "" {
-		return nil, fmt.Errorf("db-path must not be empty")
+	if cfg.dbURL == "" {
+		return nil, fmt.Errorf("db-url must not be empty")
 	}
 	if cfg.readHeaderTimeout <= 0 || cfg.readTimeout <= 0 || cfg.writeTimeout <= 0 ||
 		cfg.idleTimeout <= 0 || cfg.shutdownTimeout <= 0 ||
