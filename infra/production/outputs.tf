@@ -29,3 +29,23 @@ output "existing_routing" {
     url_map     = google_compute_url_map.production.self_link
   }
 }
+
+output "artifact_registry_repository" {
+  description = "Docker repository for website release images."
+  value       = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.web.repository_id}"
+}
+
+output "cloud_sql_connection_name" {
+  description = "Cloud SQL instance connection name for the /cloudsql socket."
+  value       = google_sql_database_instance.web.connection_name
+}
+
+output "cloud_run_url" {
+  description = "Deterministic Cloud Run service URL used for pre-cutover validation."
+  value       = local.cloud_run_url
+}
+
+output "serverless_neg" {
+  description = "Serverless NEG to attach to tabiri-web-backend at cutover."
+  value       = local.cloud_run_deployed ? google_compute_region_network_endpoint_group.web[0].self_link : null
+}

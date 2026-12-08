@@ -17,6 +17,10 @@ func (app *application) routes() http.Handler {
 	mux.Handle("GET /sitemap.xml", app.discoveryFile("sitemap.xml", "application/xml; charset=utf-8", "public, max-age=3600"))
 	mux.Handle("GET /.well-known/security.txt", app.discoveryFile(".well-known/security.txt", "text/plain; charset=utf-8", "public, max-age=3600"))
 	mux.Handle("GET /healthz", app.discoveryFile("healthz", "text/plain; charset=utf-8", "no-store"))
+	// The Google Frontend intercepts /healthz on Cloud Run ingress before it
+	// reaches the container, so external monitors use /health instead.
+	// Container startup/liveness probes bypass the GFE and keep /healthz.
+	mux.Handle("GET /health", app.discoveryFile("healthz", "text/plain; charset=utf-8", "no-store"))
 
 	mux.HandleFunc("GET /{$}", app.home)
 	mux.HandleFunc("GET /digital-employees", app.digitalEmployees)

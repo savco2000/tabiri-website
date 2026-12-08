@@ -13,6 +13,8 @@ resource "google_monitoring_uptime_check_config" "site_health" {
   }
 
   http_check {
+    # Phase 4 cutover: change to /health. The Google Frontend intercepts
+    # /healthz on Cloud Run ingress, so it never reaches the container there.
     path         = "/healthz"
     use_ssl      = true
     validate_ssl = true
