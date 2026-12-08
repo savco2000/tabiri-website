@@ -194,16 +194,13 @@ func TestNotFoundPageDoesNotUseHomepageAsCanonical(t *testing.T) {
 	}
 }
 
-func TestFooterLegalLinksRenderDraftPages(t *testing.T) {
+// The footer's LEGAL column is commented out until the draft legal pages
+// pass lawyer review, but the pages themselves must remain reachable.
+func TestLegalDraftPagesRenderWhileUnlinked(t *testing.T) {
 	app, _ := newTestApplication(t)
 	tests := []string{"/privacy-policy", "/terms-of-service", "/security-disclosure"}
 
-	footer := getPage(app, "/").Body.String()
 	for _, path := range tests {
-		if !strings.Contains(footer, `href="`+path+`"`) {
-			t.Errorf("footer does not link to %s", path)
-		}
-
 		response := getPage(app, path)
 		if response.Code != http.StatusOK {
 			t.Errorf("GET %s: got status %d, want %d", path, response.Code, http.StatusOK)
