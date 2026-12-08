@@ -1945,7 +1945,9 @@
     gap: calc(var(--space-unit) * 16);
     margin-bottom: calc(var(--space-unit) * 16);
     @media (width >= 48rem) {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      /* 3 tracks while the LEGAL column is commented out in footer.tmpl;
+         restore to 4 when it returns */
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
   .site-footer__brand {
