@@ -58,6 +58,12 @@ variable "deploy_application" {
   default     = false
 }
 
+variable "cloud_run_image" {
+  description = "Artifact Registry image for the Cloud Run service; empty skips the service, NEG, and scheduler until an image exists."
+  type        = string
+  default     = ""
+}
+
 variable "notification_channel_ids" {
   description = "Existing Cloud Monitoring notification channel resource names; empty disables external notifications."
   type        = list(string)

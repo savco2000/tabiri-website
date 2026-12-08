@@ -3,7 +3,9 @@
 ## Local development and CSS
 
 The application stores lead submissions in PostgreSQL. For local development
-and tests, run a PostgreSQL server with a `tabiri` role (password `tabiri`)
+and tests, run a PostgreSQL 18 server (matching Cloud SQL; use the
+[pgdg apt repository](https://wiki.postgresql.org/wiki/Apt) where the distro
+packages an older major) with a `tabiri` role (password `tabiri`)
 owning the `tabiri` (development) and `tabiri_test` (tests) databases:
 
 ```bash
@@ -219,9 +221,13 @@ The files in `cmd/web/public/` are embedded in the Go binary and served at:
 | `/sitemap.xml` | `application/xml; charset=utf-8` | `public, max-age=3600` |
 | `/.well-known/security.txt` | `text/plain; charset=utf-8` | `public, max-age=3600` |
 | `/healthz` | `text/plain; charset=utf-8` | `no-store` |
+| `/health` | `text/plain; charset=utf-8` | `no-store` |
 
 For the Go app, `/healthz` is a lightweight HTTP liveness probe returning `200`
 and `ok`. It does not check database readiness or external providers.
+`/health` serves the same probe for external monitors: the Google Frontend
+intercepts `/healthz` on Cloud Run ingress before it reaches the container, so
+only container startup/liveness probes keep using `/healthz`.
 
 The sitemap lists published canonical page URLs and all blog posts, excluding
 the unapproved legal drafts. Update it when publishing or removing pages/posts;

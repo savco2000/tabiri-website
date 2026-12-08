@@ -21,6 +21,7 @@ func TestDiscoveryEndpoints(t *testing.T) {
 		{"/sitemap.xml", "application/xml; charset=utf-8", "<urlset", "public, max-age=3600"},
 		{"/.well-known/security.txt", "text/plain; charset=utf-8", "Contact: mailto:savannah.kadima@tabirianalytics.com", "public, max-age=3600"},
 		{"/healthz", "text/plain; charset=utf-8", "ok\n", "no-store"},
+		{"/health", "text/plain; charset=utf-8", "ok\n", "no-store"},
 	} {
 		t.Run(test.path, func(t *testing.T) {
 			for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPost} {
