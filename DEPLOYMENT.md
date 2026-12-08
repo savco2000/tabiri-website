@@ -2,8 +2,28 @@
 
 ## Local development and CSS
 
+The application stores lead submissions in PostgreSQL. For local development
+and tests, run a PostgreSQL server with a `tabiri` role (password `tabiri`)
+owning the `tabiri` (development) and `tabiri_test` (tests) databases:
+
+```bash
+sudo -u postgres psql \
+  -c "CREATE ROLE tabiri LOGIN PASSWORD 'tabiri' CREATEDB;" \
+  -c "CREATE DATABASE tabiri OWNER tabiri;" \
+  -c "CREATE DATABASE tabiri_test OWNER tabiri;"
+```
+
 Run the site from the repository root with `go run ./cmd/web/`. It listens on
-port 4000 by default. Edit the CSS in `ui/static/css/` directly; the server
+port 4000 by default and connects to the local `tabiri` database; override the
+connection string with `DATABASE_URL` or `-db-url`. Schema migrations apply
+automatically at startup. Tests use `TEST_DATABASE_URL` (defaulting to the
+local `tabiri_test` database) and isolate each test in its own schema.
+
+> **Branch note:** since the PostgreSQL port, releases from this code require
+> the Cloud Run + Cloud SQL platform (migration Phases 3–4). It cannot be
+> released to the current SQLite-backed VM.
+
+Edit the CSS in `ui/static/css/` directly; the server
 serves it without a frontend build or Node.js. Reload the page after changes.
 `components.css` contains authored component styles and is loaded after
 `styles.css` for its design tokens and cascade layers. `fonts.css` defines the

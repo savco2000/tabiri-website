@@ -40,7 +40,7 @@ INSERT INTO lead_submissions (
     sqlc.arg(delivery_constraint),
     sqlc.arg(consent_given),
     CASE
-        WHEN sqlc.arg(consent_given) = 1 THEN CURRENT_TIMESTAMP
+        WHEN sqlc.arg(consent_given)::boolean THEN now()
         ELSE NULL
     END,
     sqlc.arg(utm_source),
@@ -51,7 +51,7 @@ INSERT INTO lead_submissions (
     sqlc.arg(spam_status),
     sqlc.arg(spam_reasons),
     sqlc.arg(lead_status),
-    CURRENT_TIMESTAMP
+    now()
 )
 RETURNING *;
 
@@ -60,7 +60,7 @@ UPDATE lead_submissions
 SET
     sync_status = 'processing',
     sync_attempts = sync_attempts + 1,
-    last_attempt_date = CURRENT_TIMESTAMP,
+    last_attempt_date = now(),
     next_attempt_date = NULL
 WHERE id = (
     SELECT id
@@ -70,14 +70,15 @@ WHERE id = (
         OR (
             sync_status = 'failed'
             AND next_attempt_date IS NOT NULL
-            AND next_attempt_date <= CURRENT_TIMESTAMP
+            AND next_attempt_date <= now()
         )
         OR (
             sync_status = 'processing'
-            AND last_attempt_date <= datetime(CURRENT_TIMESTAMP, '-5 minutes')
+            AND last_attempt_date <= now() - interval '5 minutes'
         )
     ORDER BY submitted_date, id
     LIMIT 1
+    FOR UPDATE SKIP LOCKED
 )
 RETURNING *;
 
@@ -87,9 +88,9 @@ SET
     sync_status = 'synced',
     next_attempt_date = NULL,
     last_sync_error = '',
-    hubspot_contact_id = ?,
-    synced_date = CURRENT_TIMESTAMP
-WHERE id = ? AND sync_status = 'processing'
+    hubspot_contact_id = sqlc.arg(hubspot_contact_id),
+    synced_date = now()
+WHERE id = sqlc.arg(id) AND sync_status = 'processing'
 RETURNING id;
 
 -- name: MarkLeadSubmissionFailed :one

@@ -23,7 +23,7 @@ func run(args []string, output io.Writer) (runErr error) {
 	}
 	logger := newLogger(output, cfg)
 
-	db, err := database.Open(cfg.dbPath)
+	db, err := database.Open(cfg.dbURL)
 	if err != nil {
 		return err
 	}

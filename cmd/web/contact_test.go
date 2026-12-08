@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"website.tabirianalytics.com/internal/database"
+	"website.tabirianalytics.com/internal/database/dbtest"
 	sqlc "website.tabirianalytics.com/internal/database/sqlc"
 )
 
@@ -88,7 +89,7 @@ func TestContactSubmitPersistsSubmission(t *testing.T) {
 			syncStatus,
 		)
 	}
-	assertSubmissionCount(t, db, "contact_submissions", 0)
+	assertSubmissionCount(t, db, "lead_submissions", 1)
 }
 
 func TestAssessmentContactSubmitPersistsAttribution(t *testing.T) {
@@ -539,7 +540,7 @@ func TestPartnerContactSubmitPersistsSubmission(t *testing.T) {
 			verifiedAt,
 		)
 	}
-	assertSubmissionCount(t, db, "partner_contact_submissions", 0)
+	assertSubmissionCount(t, db, "lead_submissions", 1)
 }
 
 func TestNewsletterSubmitPersistsSubscription(t *testing.T) {
@@ -562,7 +563,7 @@ func TestNewsletterSubmitPersistsSubscription(t *testing.T) {
 
 	var submissionType, firstName, email, consentRecordedDate string
 	var spamStatus, spamReasons, leadStatus, verifiedAt string
-	var consentGiven int
+	var consentGiven bool
 	err := db.QueryRow(`
 		SELECT submission_type, first_name, email, consent_given, consent_recorded_date,
 		       spam_status, spam_reasons, lead_status, turnstile_verified_at
@@ -584,9 +585,9 @@ func TestNewsletterSubmitPersistsSubscription(t *testing.T) {
 	if submissionType != "newsletter" ||
 		firstName != "Jane" ||
 		email != "jane@example.com" ||
-		consentGiven != 1 ||
+		!consentGiven ||
 		consentRecordedDate == "" {
-		t.Fatalf("stored unexpected subscription: %q, %q, %d", firstName, email, consentGiven)
+		t.Fatalf("stored unexpected subscription: %q, %q, %t", firstName, email, consentGiven)
 	}
 	if spamStatus != "accepted" || spamReasons != "[]" || leadStatus != "new" || verifiedAt == "" {
 		t.Fatalf(
@@ -597,7 +598,7 @@ func TestNewsletterSubmitPersistsSubscription(t *testing.T) {
 			verifiedAt,
 		)
 	}
-	assertSubmissionCount(t, db, "newsletter_subscriptions", 0)
+	assertSubmissionCount(t, db, "lead_submissions", 1)
 }
 
 func TestSuccessfulSubmissionsRenderOneTimeConversionMarkers(t *testing.T) {
@@ -919,13 +920,7 @@ func newTestApplication(t *testing.T) (*application, *sql.DB) {
 	t.Helper()
 	t.Chdir("../..")
 
-	db, err := database.Open(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		db.Close()
-	})
+	db := dbtest.Open(t)
 
 	if err := database.ApplySchema(t.Context(), db); err != nil {
 		t.Fatal(err)

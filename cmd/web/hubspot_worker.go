@@ -95,12 +95,12 @@ func (w *hubspotWorker) processNext(ctx context.Context) (bool, error) {
 	}
 
 	retryAt, retryable := w.retrySchedule(submission.SyncAttempts, syncErr)
-	nextAttempt := sql.NullString{}
+	nextAttempt := sql.NullTime{}
 	outcome := "permanent_failure"
 	if retryable {
-		nextAttempt = sql.NullString{
-			String: retryAt.UTC().Format("2006-01-02 15:04:05"),
-			Valid:  true,
+		nextAttempt = sql.NullTime{
+			Time:  retryAt.UTC(),
+			Valid: true,
 		}
 		outcome = "retry_scheduled"
 	}

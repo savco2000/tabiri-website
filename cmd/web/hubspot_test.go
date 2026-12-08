@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"website.tabirianalytics.com/internal/database"
+	"website.tabirianalytics.com/internal/database/dbtest"
 	sqlc "website.tabirianalytics.com/internal/database/sqlc"
 )
 
@@ -61,8 +62,8 @@ func TestHubSpotSyncUpdatesContactAndNewsletterPreference(t *testing.T) {
 		SubmissionType: "newsletter",
 		Email:          " Person@Example.com ",
 		FirstName:      "Ada",
-		ConsentGiven:   1,
-		SubmittedDate:  "2026-03-20 12:34:56",
+		ConsentGiven:   true,
+		SubmittedDate:  time.Date(2026, 3, 20, 12, 34, 56, 0, time.UTC),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -123,7 +124,7 @@ func TestHubSpotSyncCreatesCommercialContactWithoutMarketingPreference(t *testin
 		Email:              "ada@example.com",
 		FullName:           "Ada Lovelace",
 		WorkflowBottleneck: "Manual reporting",
-		SubmittedDate:      "2026-03-20T12:34:56Z",
+		SubmittedDate:      time.Date(2026, 3, 20, 12, 34, 56, 0, time.UTC),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -155,8 +156,8 @@ func TestHubSpotSyncDoesNotSubscribeNewsletterWithoutConsent(t *testing.T) {
 	if _, err := client.Sync(t.Context(), sqlc.LeadSubmission{
 		SubmissionType: "newsletter",
 		Email:          "news@example.com",
-		ConsentGiven:   0,
-		SubmittedDate:  "2026-03-20T12:34:56Z",
+		ConsentGiven:   false,
+		SubmittedDate:  time.Date(2026, 3, 20, 12, 34, 56, 0, time.UTC),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +205,7 @@ func TestHubSpotWorkerMarksSubmissionSynced(t *testing.T) {
 	var attempts int
 	if err := db.QueryRow(
 		`SELECT sync_status, sync_attempts, hubspot_contact_id
-		 FROM lead_submissions WHERE id = ?`,
+		 FROM lead_submissions WHERE id = $1`,
 		submissionID,
 	).Scan(&status, &attempts, &contactID); err != nil {
 		t.Fatal(err)
@@ -223,9 +224,9 @@ func TestHubSpotWorkerSchedulesRetryAndStopsAtPermanentFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	var retryStatus string
-	var nextAttempt sql.NullString
+	var nextAttempt sql.NullTime
 	if err := db.QueryRow(
-		`SELECT sync_status, next_attempt_date FROM lead_submissions WHERE id = ?`,
+		`SELECT sync_status, next_attempt_date FROM lead_submissions WHERE id = $1`,
 		retryID,
 	).Scan(&retryStatus, &nextAttempt); err != nil {
 		t.Fatal(err)
@@ -240,7 +241,7 @@ func TestHubSpotWorkerSchedulesRetryAndStopsAtPermanentFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := db.QueryRow(
-		`SELECT sync_status, next_attempt_date FROM lead_submissions WHERE id = ?`,
+		`SELECT sync_status, next_attempt_date FROM lead_submissions WHERE id = $1`,
 		permanentID,
 	).Scan(&retryStatus, &nextAttempt); err != nil {
 		t.Fatal(err)
@@ -261,7 +262,7 @@ func TestClaimLeadSubmissionRecoversStaleProcessingOnly(t *testing.T) {
 	if _, err := db.Exec(
 		`UPDATE lead_submissions
 		 SET sync_status = 'processing', last_attempt_date = '2000-01-01 00:00:00'
-		 WHERE id = ?`,
+		 WHERE id = $1`,
 		staleID,
 	); err != nil {
 		t.Fatal(err)
@@ -269,7 +270,7 @@ func TestClaimLeadSubmissionRecoversStaleProcessingOnly(t *testing.T) {
 	if _, err := db.Exec(
 		`UPDATE lead_submissions
 		 SET sync_status = 'processing', last_attempt_date = CURRENT_TIMESTAMP
-		 WHERE id = ?`,
+		 WHERE id = $1`,
 		freshID,
 	); err != nil {
 		t.Fatal(err)
@@ -326,11 +327,7 @@ func newTestHubSpotWorker(
 	t *testing.T,
 ) (*hubspotWorker, *sql.DB, *fakeLeadSynchronizer) {
 	t.Helper()
-	db, err := database.Open(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := dbtest.Open(t)
 	if err := database.ApplySchema(t.Context(), db); err != nil {
 		t.Fatal(err)
 	}
@@ -361,15 +358,13 @@ func insertPendingSubmission(
 	email string,
 ) int64 {
 	t.Helper()
-	result, err := db.Exec(
-		`INSERT INTO lead_submissions (submission_type, email) VALUES (?, ?)`,
+	var id int64
+	err := db.QueryRow(
+		`INSERT INTO lead_submissions (submission_type, email)
+		 VALUES ($1, $2) RETURNING id`,
 		submissionType,
 		email,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	id, err := result.LastInsertId()
+	).Scan(&id)
 	if err != nil {
 		t.Fatal(err)
 	}

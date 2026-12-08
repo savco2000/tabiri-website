@@ -93,7 +93,7 @@ func (c *hubspotClient) Sync(
 		return "", fmt.Errorf("HubSpot contact response did not include an ID")
 	}
 
-	if submission.SubmissionType == "newsletter" && submission.ConsentGiven == 1 {
+	if submission.SubmissionType == "newsletter" && submission.ConsentGiven {
 		err = c.doJSON(ctx, http.MethodPost, "/communication-preferences/v3/subscribe", hubspotPreferenceRequest{
 			EmailAddress:          email,
 			SubscriptionID:        c.newsletterSubscriptionID,
@@ -249,18 +249,8 @@ func hubspotLeadSource(submission sqlc.LeadSubmission) string {
 	}
 }
 
-func hubspotDate(value string) string {
-	for _, layout := range []string{
-		time.RFC3339Nano,
-		"2006-01-02 15:04:05.999999999",
-		"2006-01-02 15:04:05",
-	} {
-		parsed, err := time.Parse(layout, value)
-		if err == nil {
-			return strconv.FormatInt(parsed.UTC().UnixMilli(), 10)
-		}
-	}
-	return value
+func hubspotDate(value time.Time) string {
+	return strconv.FormatInt(value.UTC().UnixMilli(), 10)
 }
 
 func splitName(value string) (string, string) {

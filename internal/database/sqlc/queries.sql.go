@@ -15,7 +15,7 @@ UPDATE lead_submissions
 SET
     sync_status = 'processing',
     sync_attempts = sync_attempts + 1,
-    last_attempt_date = CURRENT_TIMESTAMP,
+    last_attempt_date = now(),
     next_attempt_date = NULL
 WHERE id = (
     SELECT id
@@ -25,14 +25,15 @@ WHERE id = (
         OR (
             sync_status = 'failed'
             AND next_attempt_date IS NOT NULL
-            AND next_attempt_date <= CURRENT_TIMESTAMP
+            AND next_attempt_date <= now()
         )
         OR (
             sync_status = 'processing'
-            AND last_attempt_date <= datetime(CURRENT_TIMESTAMP, '-5 minutes')
+            AND last_attempt_date <= now() - interval '5 minutes'
         )
     ORDER BY submitted_date, id
     LIMIT 1
+    FOR UPDATE SKIP LOCKED
 )
 RETURNING id, submission_type, email, first_name, full_name, agency_name, workflow_bottleneck, workflow_name, assessment_result, assessment_score, assessment_answers, client_volume, primary_vertical, delivery_constraint, consent_given, consent_recorded_date, utm_source, utm_medium, utm_campaign, utm_content, referrer, spam_status, spam_reasons, lead_status, turnstile_verified_at, sync_status, sync_attempts, next_attempt_date, last_attempt_date, last_sync_error, hubspot_contact_id, synced_date, submitted_date
 `
@@ -105,33 +106,33 @@ INSERT INTO lead_submissions (
     lead_status,
     turnstile_verified_at
 ) VALUES (
-    ?1,
-    ?2,
-    ?3,
-    ?4,
-    ?5,
-    ?6,
-    ?7,
-    ?8,
-    ?9,
-    ?10,
-    ?11,
-    ?12,
-    ?13,
-    ?14,
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    $12,
+    $13,
+    $14,
     CASE
-        WHEN ?14 = 1 THEN CURRENT_TIMESTAMP
+        WHEN $14::boolean THEN now()
         ELSE NULL
     END,
-    ?15,
-    ?16,
-    ?17,
-    ?18,
-    ?19,
-    ?20,
-    ?21,
-    ?22,
-    CURRENT_TIMESTAMP
+    $15,
+    $16,
+    $17,
+    $18,
+    $19,
+    $20,
+    $21,
+    $22,
+    now()
 )
 RETURNING id, submission_type, email, first_name, full_name, agency_name, workflow_bottleneck, workflow_name, assessment_result, assessment_score, assessment_answers, client_volume, primary_vertical, delivery_constraint, consent_given, consent_recorded_date, utm_source, utm_medium, utm_campaign, utm_content, referrer, spam_status, spam_reasons, lead_status, turnstile_verified_at, sync_status, sync_attempts, next_attempt_date, last_attempt_date, last_sync_error, hubspot_contact_id, synced_date, submitted_date
 `
@@ -150,7 +151,7 @@ type CreateLeadSubmissionParams struct {
 	ClientVolume       string `json:"client_volume"`
 	PrimaryVertical    string `json:"primary_vertical"`
 	DeliveryConstraint string `json:"delivery_constraint"`
-	ConsentGiven       int64  `json:"consent_given"`
+	ConsentGiven       bool   `json:"consent_given"`
 	UtmSource          string `json:"utm_source"`
 	UtmMedium          string `json:"utm_medium"`
 	UtmCampaign        string `json:"utm_campaign"`
@@ -229,17 +230,17 @@ const markLeadSubmissionFailed = `-- name: MarkLeadSubmissionFailed :one
 UPDATE lead_submissions
 SET
     sync_status = 'failed',
-    next_attempt_date = ?1,
-    last_sync_error = ?2,
+    next_attempt_date = $1,
+    last_sync_error = $2,
     synced_date = NULL
-WHERE id = ?3 AND sync_status = 'processing'
+WHERE id = $3 AND sync_status = 'processing'
 RETURNING id
 `
 
 type MarkLeadSubmissionFailedParams struct {
-	NextAttemptDate sql.NullString `json:"next_attempt_date"`
-	LastSyncError   string         `json:"last_sync_error"`
-	ID              int64          `json:"id"`
+	NextAttemptDate sql.NullTime `json:"next_attempt_date"`
+	LastSyncError   string       `json:"last_sync_error"`
+	ID              int64        `json:"id"`
 }
 
 func (q *Queries) MarkLeadSubmissionFailed(ctx context.Context, arg MarkLeadSubmissionFailedParams) (int64, error) {
@@ -255,9 +256,9 @@ SET
     sync_status = 'synced',
     next_attempt_date = NULL,
     last_sync_error = '',
-    hubspot_contact_id = ?,
-    synced_date = CURRENT_TIMESTAMP
-WHERE id = ? AND sync_status = 'processing'
+    hubspot_contact_id = $1,
+    synced_date = now()
+WHERE id = $2 AND sync_status = 'processing'
 RETURNING id
 `
 

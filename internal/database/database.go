@@ -5,42 +5,31 @@ import (
 	"database/sql"
 	_ "embed"
 	"fmt"
-	_ "github.com/ncruces/go-sqlite3/driver"
-)
+	"time"
 
-//go:embed schema.sql
-var schema string
+	_ "github.com/jackc/pgx/v5/stdlib"
+)
 
 //go:embed lead_submissions.sql
 var leadSubmissionsSchema string
 
-//go:embed rollback_compatibility.sql
-var rollbackCompatibilitySchema string
-
-func Open(path string) (*sql.DB, error) {
-	db, err := sql.Open("sqlite3", path)
+// Open connects to the PostgreSQL database identified by the pgx connection
+// string (URL or key/value DSN form).
+func Open(dsn string) (*sql.DB, error) {
+	db, err := sql.Open("pgx", dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open sqlite database: %w", err)
+		return nil, fmt.Errorf("open postgres database: %w", err)
 	}
 
 	if err := db.Ping(); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("ping sqlite database: %w", err)
+		return nil, fmt.Errorf("ping postgres database: %w", err)
 	}
 
-	// SQLite serializes writes. A single connection also keeps PRAGMA settings
-	// consistent and makes in-memory databases behave predictably in tests.
-	db.SetMaxOpenConns(1)
-
-	for _, pragma := range []string{
-		"PRAGMA busy_timeout = 5000",
-		"PRAGMA foreign_keys = ON",
-	} {
-		if _, err := db.Exec(pragma); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("configure sqlite database: %w", err)
-		}
-	}
+	// The site is low-traffic; a small pool keeps Cloud SQL connections modest.
+	db.SetMaxOpenConns(5)
+	db.SetMaxIdleConns(2)
+	db.SetConnMaxIdleTime(5 * time.Minute)
 
 	return db, nil
 }
@@ -50,12 +39,11 @@ type migration struct {
 	apply   func(context.Context, *sql.Tx) error
 }
 
+// Earlier SQLite-era migrations (legacy submission tables, their in-place
+// alterations, and the rollback mirror triggers) were retired with the move
+// to PostgreSQL; the unified lead_submissions table is the starting point.
 var migrations = []migration{
-	{version: 1, apply: createCurrentSchema},
-	{version: 2, apply: migrateLegacyLeadSchema},
-	{version: 3, apply: createNewsletterSubscriptions},
-	{version: 4, apply: createLeadSubmissions},
-	{version: 5, apply: createRollbackCompatibilityTriggers},
+	{version: 1, apply: createLeadSubmissions},
 }
 
 func ApplySchema(ctx context.Context, db *sql.DB) error {
@@ -69,8 +57,8 @@ func ApplySchemaWithObserver(
 ) error {
 	if _, err := db.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
-			version INTEGER PRIMARY KEY,
-			applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+			version bigint PRIMARY KEY,
+			applied_at timestamptz NOT NULL DEFAULT now()
 		)
 	`); err != nil {
 		return fmt.Errorf("create schema migrations table: %w", err)
@@ -80,7 +68,7 @@ func ApplySchemaWithObserver(
 		var applied bool
 		if err := db.QueryRowContext(
 			ctx,
-			"SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = ?)",
+			"SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = $1)",
 			migration.version,
 		).Scan(&applied); err != nil {
 			return fmt.Errorf("check migration %d: %w", migration.version, err)
@@ -99,7 +87,7 @@ func ApplySchemaWithObserver(
 		}
 		if _, err := tx.ExecContext(
 			ctx,
-			"INSERT INTO schema_migrations (version) VALUES (?)",
+			"INSERT INTO schema_migrations (version) VALUES ($1)",
 			migration.version,
 		); err != nil {
 			_ = tx.Rollback()
@@ -116,106 +104,9 @@ func ApplySchemaWithObserver(
 	return nil
 }
 
-func createCurrentSchema(ctx context.Context, tx *sql.Tx) error {
-	if _, err := tx.ExecContext(ctx, schema); err != nil {
-		return fmt.Errorf("create current schema: %w", err)
-	}
-	return nil
-}
-
-func migrateLegacyLeadSchema(ctx context.Context, tx *sql.Tx) error {
-	for _, table := range []string{"contact_submissions", "partner_contact_submissions"} {
-		if err := renameCreatedColumn(ctx, tx, table); err != nil {
-			return err
-		}
-	}
-
-	contactColumns := []columnMigration{
-		{name: "workflow_name", definition: "TEXT NOT NULL DEFAULT ''"},
-		{name: "assessment_result", definition: "TEXT NOT NULL DEFAULT ''"},
-		{name: "assessment_score", definition: "TEXT NOT NULL DEFAULT ''"},
-		{name: "assessment_answers", definition: "TEXT NOT NULL DEFAULT ''"},
-		{name: "utm_source", definition: "TEXT NOT NULL DEFAULT ''"},
-		{name: "utm_medium", definition: "TEXT NOT NULL DEFAULT ''"},
-		{name: "utm_campaign", definition: "TEXT NOT NULL DEFAULT ''"},
-		{name: "utm_content", definition: "TEXT NOT NULL DEFAULT ''"},
-		{name: "referrer", definition: "TEXT NOT NULL DEFAULT ''"},
-	}
-	if err := addMissingColumns(ctx, tx, "contact_submissions", contactColumns); err != nil {
-		return err
-	}
-
-	leadColumns := []columnMigration{
-		{name: "spam_status", definition: "TEXT NOT NULL DEFAULT 'review' CHECK (spam_status IN ('accepted', 'review', 'rejected'))"},
-		{name: "spam_reasons", definition: "TEXT NOT NULL DEFAULT '[]'"},
-		{name: "lead_status", definition: "TEXT NOT NULL DEFAULT 'new' CHECK (lead_status IN ('new', 'contacted', 'qualified', 'disqualified', 'archived'))"},
-		{name: "turnstile_verified_at", definition: "TEXT NOT NULL DEFAULT ''"},
-	}
-	for _, table := range []string{"contact_submissions", "partner_contact_submissions"} {
-		if err := addMissingColumns(ctx, tx, table, leadColumns); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func createNewsletterSubscriptions(ctx context.Context, tx *sql.Tx) error {
-	if _, err := tx.ExecContext(ctx, `
-		CREATE TABLE IF NOT EXISTS newsletter_subscriptions (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			first_name TEXT NOT NULL DEFAULT '',
-			email TEXT NOT NULL,
-			consent_given INTEGER NOT NULL CHECK (consent_given = 1),
-			spam_status TEXT NOT NULL DEFAULT 'review'
-				CHECK (spam_status IN ('accepted', 'review', 'rejected')),
-			spam_reasons TEXT NOT NULL DEFAULT '[]',
-			lead_status TEXT NOT NULL DEFAULT 'new'
-				CHECK (lead_status IN ('new', 'contacted', 'qualified', 'disqualified', 'archived')),
-			turnstile_verified_at TEXT NOT NULL DEFAULT '',
-			created_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-		)
-	`); err != nil {
-		return fmt.Errorf("create newsletter subscriptions table: %w", err)
-	}
-	return nil
-}
-
 func createLeadSubmissions(ctx context.Context, tx *sql.Tx) error {
 	if _, err := tx.ExecContext(ctx, leadSubmissionsSchema); err != nil {
 		return fmt.Errorf("create lead submissions table: %w", err)
-	}
-	return nil
-}
-
-func createRollbackCompatibilityTriggers(ctx context.Context, tx *sql.Tx) error {
-	if _, err := tx.ExecContext(ctx, rollbackCompatibilitySchema); err != nil {
-		return fmt.Errorf("create rollback compatibility triggers: %w", err)
-	}
-	return nil
-}
-
-type columnMigration struct {
-	name       string
-	definition string
-}
-
-func addMissingColumns(ctx context.Context, tx *sql.Tx, table string, columns []columnMigration) error {
-	existing, err := tableColumns(ctx, tx, table)
-	if err != nil {
-		return err
-	}
-	for _, column := range columns {
-		if existing[column.name] {
-			continue
-		}
-		if _, err := tx.ExecContext(ctx, fmt.Sprintf(
-			"ALTER TABLE %s ADD COLUMN %s %s",
-			table,
-			column.name,
-			column.definition,
-		)); err != nil {
-			return fmt.Errorf("add %s.%s: %w", table, column.name, err)
-		}
 	}
 	return nil
 }
@@ -225,22 +116,12 @@ type databaseQuerier interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }
 
-func renameCreatedColumn(ctx context.Context, db databaseQuerier, table string) error {
-	columns, err := tableColumns(ctx, db, table)
-	if err != nil {
-		return err
-	}
-	if columns["created_date"] || !columns["created_at"] {
-		return nil
-	}
-	if _, err := db.ExecContext(ctx, "ALTER TABLE "+table+" RENAME COLUMN created_at TO created_date"); err != nil {
-		return fmt.Errorf("rename %s.created_at: %w", table, err)
-	}
-	return nil
-}
-
 func tableColumns(ctx context.Context, db databaseQuerier, table string) (map[string]bool, error) {
-	rows, err := db.QueryContext(ctx, "PRAGMA table_info("+table+")")
+	rows, err := db.QueryContext(ctx, `
+		SELECT column_name
+		FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = $1
+	`, table)
 	if err != nil {
 		return nil, fmt.Errorf("inspect %s columns: %w", table, err)
 	}
@@ -248,11 +129,8 @@ func tableColumns(ctx context.Context, db databaseQuerier, table string) (map[st
 
 	columns := make(map[string]bool)
 	for rows.Next() {
-		var cid int
-		var name, columnType string
-		var notNull, primaryKey int
-		var defaultValue any
-		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
+		var name string
+		if err := rows.Scan(&name); err != nil {
 			return nil, fmt.Errorf("scan %s column: %w", table, err)
 		}
 		columns[name] = true
