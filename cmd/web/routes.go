@@ -66,6 +66,7 @@ func (app *application) routes() http.Handler {
 		),
 	)
 	mux.HandleFunc("GET /automation-assessment", app.automationAssessment)
+	mux.HandleFunc("POST /internal/hubspot-sync", app.hubspotSyncTrigger)
 	mux.HandleFunc("GET /", app.notFound)
 
 	dispatch := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

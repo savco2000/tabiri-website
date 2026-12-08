@@ -27,38 +27,28 @@ type hubspotWorker struct {
 	synchronizer   leadSynchronizer
 	logger         *slog.Logger
 	telemetry      *telemetry
-	pollInterval   time.Duration
 	requestTimeout time.Duration
 	now            func() time.Time
 }
 
-func (w *hubspotWorker) run(ctx context.Context) {
-	ticker := time.NewTicker(w.pollInterval)
-	defer ticker.Stop()
-
+// drain processes ready queue entries until the queue is empty or ctx ends,
+// returning how many submissions were attempted. It is invoked by the
+// Cloud Scheduler-triggered /internal/hubspot-sync endpoint; overlapping
+// invocations stay safe because claims use FOR UPDATE SKIP LOCKED and the
+// processing status.
+func (w *hubspotWorker) drain(ctx context.Context) (int, error) {
+	processed := 0
 	for {
-		if err := w.drain(ctx); err != nil && !errors.Is(err, context.Canceled) {
-			w.logger.ErrorContext(ctx, "run HubSpot synchronization", "error", err)
+		ok, err := w.processNext(ctx)
+		if err != nil || !ok {
+			return processed, err
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-}
-
-func (w *hubspotWorker) drain(ctx context.Context) error {
-	for {
-		processed, err := w.processNext(ctx)
-		if err != nil || !processed {
-			return err
-		}
+		processed++
 		timer := time.NewTimer(hubspotSyncPacing)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return ctx.Err()
+			return processed, ctx.Err()
 		case <-timer.C:
 		}
 	}

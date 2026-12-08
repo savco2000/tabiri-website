@@ -1,0 +1,11 @@
+.git
+.gitignore
+.gitmessage
+node_modules
+client_source
+infra
+DEPLOYMENT.md
+*.db
+*.tfplan
+Dockerfile
+.dockerignore

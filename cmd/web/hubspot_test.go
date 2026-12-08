@@ -343,7 +343,6 @@ func newTestHubSpotWorker(
 		synchronizer:   synchronizer,
 		logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
 		telemetry:      telemetry,
-		pollInterval:   time.Millisecond,
 		requestTimeout: time.Second,
 		now: func() time.Time {
 			return time.Date(2099, 3, 20, 12, 0, 0, 0, time.UTC)
@@ -380,28 +379,45 @@ func TestLoadHubSpotConfig(t *testing.T) {
 
 	t.Setenv("HUBSPOT_SERVICE_KEY", "secret")
 	t.Setenv("HUBSPOT_API_BASE_URL", "https://example.test/")
+	if err := loadHubSpotConfig(&cfg); err == nil {
+		t.Fatal("expected production configuration without a sync audience to fail")
+	}
+
+	t.Setenv("HUBSPOT_SYNC_AUDIENCE", "https://tabiri-web.example.run.app/internal/hubspot-sync")
+	t.Setenv("HUBSPOT_SYNC_INVOKER", "scheduler@project.iam.gserviceaccount.com")
 	if err := loadHubSpotConfig(&cfg); err != nil {
 		t.Fatal(err)
 	}
 	if !cfg.hubspotEnabled || strings.HasSuffix(cfg.hubspotAPIBaseURL, "/") {
 		t.Fatalf("unexpected HubSpot configuration: %#v", cfg)
 	}
+	if cfg.hubspotSyncAudience == "" || cfg.hubspotSyncInvoker == "" {
+		t.Fatalf("sync trigger settings not loaded: %#v", cfg)
+	}
 }
 
-func TestHubSpotWorkerStopsOnCancellation(t *testing.T) {
-	worker, _, _ := newTestHubSpotWorker(t)
-	worker.pollInterval = time.Hour
+func TestHubSpotWorkerDrainStopsOnCancellation(t *testing.T) {
+	worker, db, _ := newTestHubSpotWorker(t)
+	insertPendingSubmission(t, db, "commercial_lead", "first@example.com")
+	insertPendingSubmission(t, db, "commercial_lead", "second@example.com")
+
 	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		worker.run(ctx)
-	}()
 	cancel()
 
-	select {
-	case <-done:
-	case <-time.After(time.Second):
-		t.Fatal("worker did not stop after cancellation")
+	processed, err := worker.drain(ctx)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got drain error %v, want context.Canceled", err)
+	}
+	if processed != 0 {
+		t.Fatalf("got %d processed with a cancelled context, want 0", processed)
+	}
+
+	// With a live context both queued submissions drain to completion.
+	processed, err = worker.drain(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if processed != 2 {
+		t.Fatalf("got %d processed, want 2", processed)
 	}
 }
