@@ -35,8 +35,9 @@ Templates use component classes; utility classes are no longer generated.
 Some migrated CSS originated in Tailwind-generated output, so retain the
 Tailwind license in `ui/static/css/TAILWIND-LICENSE.txt`.
 
-Production releases still require a Go binary and the `ui/` and `content/`
-directories; no frontend asset build is needed.
+Production releases are container images built from the repository `Dockerfile`
+(a distroless image bundling the Go binary with the `ui/` and `content/`
+directories); no frontend asset build is needed.
 
 ## Terraform rollout
 
@@ -155,9 +156,17 @@ Commercial and partner submissions remain non-marketing contacts. Only an
 explicit newsletter submission may update the `Tabiri newsletter`
 communication preference.
 
-The application reads `HUBSPOT_SERVICE_KEY` from the protected systemd
-environment file. Production startup fails when the key is absent; development
-leaves synchronization disabled when it is absent. The worker claims ready
+The application reads `HUBSPOT_SERVICE_KEY` from the environment. Production
+startup fails when the key is absent; development leaves synchronization
+disabled when it is absent. Synchronization is triggered by Cloud Scheduler
+posting to `/internal/hubspot-sync` (every 15 minutes; submission volume is
+low). The endpoint verifies a Google OIDC identity token against
+`HUBSPOT_SYNC_AUDIENCE` and, when set, requires the token identity to match
+`HUBSPOT_SYNC_INVOKER` (the scheduler service account). It fails closed when
+the audience is unconfigured, except in development, where an unauthenticated
+local `POST` is allowed for testing. Each invocation drains the queue within
+the `-hubspot-sync-budget` time budget (default 50s); overlapping invocations
+are safe because claims use `FOR UPDATE SKIP LOCKED`. The worker claims ready
 `lead_submissions` rows without holding a database transaction during HubSpot
 requests, retries transient failures up to eight times with exponential
 backoff, and recovers claims left in `processing` for more than five minutes.
@@ -166,13 +175,9 @@ retry. Monitor `hubspot.sync.count` by `hubspot.sync.outcome` and inspect
 `last_sync_error` for failed rows without exposing submitted email addresses in
 logs.
 
-Migration 5 installs temporary, one-way SQLite triggers from the three legacy
-submission tables to `lead_submissions`. This keeps submissions made by a
-rolled-back application version in the unified HubSpot queue. Remove the
-triggers and legacy tables only after the unified intake path has completed its
-rollback window. The active contact, partner-contact, and newsletter handlers
-write directly to `lead_submissions`; they do not dual-write to the legacy
-tables.
+The SQLite-era legacy submission tables and their one-way mirror triggers were
+retired with the PostgreSQL port. The contact, partner-contact, and newsletter
+handlers write directly to `lead_submissions`.
 
 Production routes `tabirianalytics.com` to `tabiri-web-backend`.
 `www.tabirianalytics.com` terminates TLS with the same managed certificate and

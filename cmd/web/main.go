@@ -9,14 +9,16 @@ import (
 )
 
 type application struct {
-	logger    *slog.Logger
-	cfg       *config
-	queries   *sqlc.Queries
-	turnstile turnstileVerifier
-	formProof *formProofSigner
-	templates *templateCache
-	telemetry *telemetry
-	now       func() time.Time
+	logger             *slog.Logger
+	cfg                *config
+	queries            *sqlc.Queries
+	turnstile          turnstileVerifier
+	formProof          *formProofSigner
+	templates          *templateCache
+	telemetry          *telemetry
+	hubspotSync        *hubspotWorker
+	syncTokenValidator idTokenValidator
+	now                func() time.Time
 }
 
 func main() {

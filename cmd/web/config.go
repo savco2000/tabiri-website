@@ -27,7 +27,9 @@ type config struct {
 	hubspotServiceKey     string
 	hubspotAPIBaseURL     string
 	hubspotSubscriptionID string
-	hubspotPollInterval   time.Duration
+	hubspotSyncBudget     time.Duration
+	hubspotSyncAudience   string
+	hubspotSyncInvoker    string
 	hubspotRequestTimeout time.Duration
 	turnstileSiteKey      string
 	turnstileSecretKey    string
@@ -56,7 +58,12 @@ func loadConfig(args []string) (*config, error) {
 		defaultTraceSampleRatio = ratio
 	}
 	flags := flag.NewFlagSet("tabiri-web", flag.ContinueOnError)
-	flags.StringVar(&cfg.addr, "addr", ":4000", "HTTP network address")
+	// Cloud Run injects the listening port through PORT.
+	defaultAddr := ":4000"
+	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+		defaultAddr = ":" + port
+	}
+	flags.StringVar(&cfg.addr, "addr", defaultAddr, "HTTP network address")
 	flags.StringVar(&cfg.staticDir, "static-dir", "./ui/static", "Path to static assets")
 	flags.StringVar(
 		&cfg.dbURL,
@@ -72,7 +79,7 @@ func loadConfig(args []string) (*config, error) {
 	flags.DurationVar(&cfg.idleTimeout, "idle-timeout", 2*time.Minute, "HTTP keep-alive idle timeout")
 	flags.DurationVar(&cfg.shutdownTimeout, "shutdown-timeout", 10*time.Second, "Graceful shutdown timeout")
 	flags.Float64Var(&cfg.traceSampleRatio, "trace-sample-ratio", defaultTraceSampleRatio, "Trace sampling ratio from 0 to 1")
-	flags.DurationVar(&cfg.hubspotPollInterval, "hubspot-poll-interval", 5*time.Second, "HubSpot queue polling interval")
+	flags.DurationVar(&cfg.hubspotSyncBudget, "hubspot-sync-budget", 50*time.Second, "Time budget for one queue-pump invocation")
 	flags.DurationVar(&cfg.hubspotRequestTimeout, "hubspot-request-timeout", 10*time.Second, "HubSpot request timeout")
 	if err := flags.Parse(args); err != nil {
 		return nil, fmt.Errorf("parse flags: %w", err)
@@ -93,8 +100,11 @@ func loadConfig(args []string) (*config, error) {
 	}
 	if cfg.readHeaderTimeout <= 0 || cfg.readTimeout <= 0 || cfg.writeTimeout <= 0 ||
 		cfg.idleTimeout <= 0 || cfg.shutdownTimeout <= 0 ||
-		cfg.hubspotPollInterval <= 0 || cfg.hubspotRequestTimeout <= 0 {
+		cfg.hubspotSyncBudget <= 0 || cfg.hubspotRequestTimeout <= 0 {
 		return nil, fmt.Errorf("HTTP and shutdown timeouts must be positive")
+	}
+	if cfg.hubspotSyncBudget >= 5*time.Minute {
+		return nil, fmt.Errorf("hubspot-sync-budget must be less than the five-minute claim timeout")
 	}
 	if cfg.hubspotRequestTimeout >= 5*time.Minute {
 		return nil, fmt.Errorf("hubspot-request-timeout must be less than the five-minute claim timeout")
@@ -128,9 +138,14 @@ func loadHubSpotConfig(cfg *config) error {
 		envOrDefault("HUBSPOT_NEWSLETTER_SUBSCRIPTION_ID", "4078871385"),
 	)
 	cfg.hubspotEnabled = cfg.hubspotServiceKey != ""
+	cfg.hubspotSyncAudience = strings.TrimSpace(os.Getenv("HUBSPOT_SYNC_AUDIENCE"))
+	cfg.hubspotSyncInvoker = strings.TrimSpace(os.Getenv("HUBSPOT_SYNC_INVOKER"))
 
 	if cfg.environment == "production" && !cfg.hubspotEnabled {
 		return fmt.Errorf("HUBSPOT_SERVICE_KEY is required in production")
+	}
+	if cfg.environment == "production" && cfg.hubspotEnabled && cfg.hubspotSyncAudience == "" {
+		return fmt.Errorf("HUBSPOT_SYNC_AUDIENCE is required when HubSpot sync is enabled in production")
 	}
 	if cfg.hubspotEnabled && cfg.hubspotSubscriptionID == "" {
 		return fmt.Errorf("HUBSPOT_NEWSLETTER_SUBSCRIPTION_ID is required when HubSpot sync is enabled")
