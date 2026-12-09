@@ -16,15 +16,13 @@ resource "google_compute_health_check" "web" {
 resource "google_compute_backend_service" "web" {
   name                  = "tabiri-web-backend"
   protocol              = "HTTP"
-  port_name             = "http"
   timeout_sec           = 30
   load_balancing_scheme = "EXTERNAL"
-  health_checks         = [google_compute_health_check.web.id]
 
   # Cache static assets (JS, CSS, images, fonts) at the edge. CACHE_ALL_STATIC
   # never caches text/html or Set-Cookie responses, so pages, forms, and
   # Turnstile tokens are unaffected. serve_while_stale keeps assets available
-  # while the VM is replaced during releases.
+  # while a release deploys.
   enable_cdn = true
 
   cdn_policy {
@@ -41,13 +39,14 @@ resource "google_compute_backend_service" "web" {
     }
   }
 
+  # Cloud Run via the serverless NEG. Serverless NEG backends accept no
+  # health checks, named ports, or balancing-mode settings; Cloud Run's own
+  # startup probe gates revision readiness instead.
   dynamic "backend" {
-    for_each = var.deploy_application ? [google_compute_instance_group.web[0].id] : []
+    for_each = local.cloud_run_deployed ? [google_compute_region_network_endpoint_group.web[0].id] : []
 
     content {
-      group           = backend.value
-      balancing_mode  = "UTILIZATION"
-      max_utilization = 0.8
+      group = backend.value
     }
   }
 }
