@@ -109,7 +109,7 @@ for up to the one-hour `max-age` after that.
 The VM startup script installs and enables the Google Cloud Ops Agent. It
 publishes guest memory metrics to Cloud Monitoring and host logs to Cloud
 Logging. Terraform also manages an HTTPS uptime check for
-`https://tabirianalytics.com/healthz`, an alert for failed checks, and an alert
+`https://tabirianalytics.com/health`, an alert for failed checks, and an alert
 when VM memory usage stays above 85% for 10 minutes.
 
 Alert policies have no notification recipients by default. To receive notices,
@@ -287,7 +287,7 @@ first-party `/metrics/` path without duplicate events.
 curl --fail --silent --show-error https://tabirianalytics.com/robots.txt
 curl --fail --silent --show-error https://tabirianalytics.com/sitemap.xml
 curl --fail --silent --show-error https://tabirianalytics.com/.well-known/security.txt
-curl --fail --silent --show-error -D - https://tabirianalytics.com/healthz
+curl --fail --silent --show-error -D - https://tabirianalytics.com/health
 curl --fail --silent --show-error -I https://tabirianalytics.com/
 ```
 
