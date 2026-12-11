@@ -1,6 +1,5 @@
 locals {
   application_name = "tabiri-web"
-  network_tag      = "tabiri-web"
 
   required_services = toset([
     "artifactregistry.googleapis.com",

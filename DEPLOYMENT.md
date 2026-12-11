@@ -21,10 +21,6 @@ connection string with `DATABASE_URL` or `-db-url`. Schema migrations apply
 automatically at startup. Tests use `TEST_DATABASE_URL` (defaulting to the
 local `tabiri_test` database) and isolate each test in its own schema.
 
-> **Branch note:** since the PostgreSQL port, releases from this code require
-> the Cloud Run + Cloud SQL platform (migration Phases 3–4). It cannot be
-> released to the current SQLite-backed VM.
-
 Edit the CSS in `ui/static/css/` directly; the server
 serves it without a frontend build or Node.js. Reload the page after changes.
 `components.css` contains authored component styles and is loaded after
@@ -41,16 +37,18 @@ Production releases are container images built from the repository `Dockerfile`
 (a distroless image bundling the Go binary with the `ui/` and `content/`
 directories); no frontend asset build is needed.
 
-## Terraform rollout
+## Terraform rollout and releases
 
-Terraform configuration lives under `infra/`. The rollout is intentionally
-staged: `infra/production` provisions the application foundation and VM before
-routing traffic. Terraform now manages the imported `tabirianalytics-map` URL
-map and `tabirianalytics-proxy` HTTPS proxy in addition to the application
-backend and dual-host managed certificate.
+Terraform configuration lives under `infra/`. `infra/production` provisions
+the serverless application platform — Artifact Registry, a Cloud SQL
+PostgreSQL 18 instance (Enterprise edition, automated backups with
+point-in-time recovery), the `tabiri-web` Cloud Run service, a serverless NEG
+behind `tabiri-web-backend`, and a Cloud Scheduler job that triggers the
+HubSpot queue pump every 15 minutes — plus the imported `tabirianalytics-map`
+URL map, `tabirianalytics-proxy` HTTPS proxy, application backend, and
+dual-host managed certificate.
 
-Zonal resources use `us-east1-b`; regional resources use its parent region,
-`us-east1`.
+Regional resources use `us-east1`.
 
 First initialize and apply the state bucket:
 
@@ -60,29 +58,46 @@ terraform -chdir=infra/bootstrap plan -out=bootstrap.tfplan
 terraform -chdir=infra/bootstrap apply bootstrap.tfplan
 ```
 
-Then initialize and review the production foundation:
+Then initialize and review the production platform:
 
 ```bash
 terraform -chdir=infra/production init
 terraform -chdir=infra/production plan -out=production.tfplan
 ```
 
-The default `deploy_application = false` creates the isolated network, runtime
-identity, private release bucket, Secret Manager containers, persistent SQLite
-disk, snapshot schedule, health check, and empty application backend. It does
-not create the VM.
+With `cloud_run_image` empty, Terraform creates the platform foundation
+(registry, database, service accounts, Secret Manager containers, scheduler
+identity, empty application backend) without the Cloud Run service. Before
+the first service deployment, add versions to `tabiri-turnstile-secret`,
+`tabiri-form-hmac-key`, and `tabiri-hubspot-private-app-token`, and set the
+production Turnstile site key in an untracked `terraform.tfvars`.
 
-Before enabling the VM:
+### Releasing
 
-1. Upload a versioned release archive containing `tabiri-web`, `ui/`, and
-   `content/` to the private release bucket.
-2. Add versions to `tabiri-turnstile-secret`, `tabiri-form-hmac-key`, and
-   `tabiri-hubspot-private-app-token`.
-3. Set the production Turnstile site key, release object, and SHA-256 checksum
-   in an untracked `terraform.tfvars`.
-4. Set `deploy_application = true`.
-5. Review and apply a new plan.
-6. Confirm that `tabiri-web-backend` is healthy.
+Releases are zero-downtime Cloud Run revision deployments:
+
+1. Build and push the image from the repository root:
+
+   ```bash
+   sha="$(git rev-parse --short HEAD)"
+   gcloud builds submit \
+     --tag "us-east1-docker.pkg.dev/tabiri-public-sites/tabiri-web/tabiri-web:${sha}"
+   ```
+
+2. Set `cloud_run_image` in `terraform.tfvars` to the new tag.
+3. Review and apply the plan. Traffic shifts only after the new revision
+   passes its `/healthz` startup probe; schema migrations apply during
+   startup.
+4. If static assets changed, invalidate the CDN (see below).
+
+Roll back by pointing `cloud_run_image` back at the previous tag and
+re-applying, or by shifting traffic to the previous revision in Cloud Run
+directly.
+
+The Cloud Run service accepts traffic only from the load balancer and
+internal Google sources; the `run.app` URL is not publicly reachable.
+Cloud Scheduler authenticates to `/internal/hubspot-sync` with an OIDC token
+for the `tabiri-web-scheduler` service account.
 
 ### Static asset caching
 
@@ -90,8 +105,8 @@ Cloud CDN is enabled on `tabiri-web-backend` with `CACHE_ALL_STATIC`: edge
 POPs cache static MIME types (JS, CSS, images, fonts) for up to an hour, while
 HTML pages and any response carrying `Set-Cookie` are never cached. The Go app
 marks successful `/static/` responses `public, max-age=3600`; error responses
-stay uncached. `serve_while_stale` keeps cached assets available while the VM
-is replaced during releases.
+stay uncached. `serve_while_stale` keeps cached assets available while a
+release deploys.
 
 Static asset filenames are not fingerprinted, so after deploying a release
 that changes anything under `ui/static/`, invalidate the cached copies:
@@ -104,29 +119,22 @@ gcloud compute url-maps invalidate-cdn-cache tabirianalytics-map \
 Invalidation completes within a few minutes; browsers may hold their own copy
 for up to the one-hour `max-age` after that.
 
-### VM monitoring
+### Monitoring
 
-The VM startup script installs and enables the Google Cloud Ops Agent. It
-publishes guest memory metrics to Cloud Monitoring and host logs to Cloud
-Logging. Terraform also manages an HTTPS uptime check for
-`https://tabirianalytics.com/health`, an alert for failed checks, and an alert
-when VM memory usage stays above 85% for 10 minutes.
+Cloud Run publishes request and container metrics, and the application writes
+structured logs to Cloud Logging. Terraform manages an HTTPS uptime check for
+`https://tabirianalytics.com/health`, an alert for failed checks, an alert for
+elevated Cloud Run 5xx responses, and an alert when Cloud SQL disk utilization
+stays above 80%.
 
 Alert policies have no notification recipients by default. To receive notices,
 set `notification_channel_ids` in the untracked `terraform.tfvars` to existing
 Cloud Monitoring notification-channel resource names, such as
 `projects/PROJECT_ID/notificationChannels/CHANNEL_ID`.
 
-Changing the startup script requires replacing the VM. Review the plan for
-downtime and deletion-protection effects. Group membership is managed by a
-`google_compute_instance_group_membership` resource that is recreated with
-the VM, so the same apply re-adds the new instance to
-`tabiri-web-instance-group`; still confirm membership before checking
-backend health.
-
 The HubSpot CRM integration stores its service key in
 `tabiri-hubspot-private-app-token`. Keep the service key out of source control,
-application logs, SQLite, and Terraform variables.
+application logs, the database, and Terraform variables.
 
 ### HubSpot CRM configuration
 
@@ -195,21 +203,25 @@ without deploying the application binary.
 
 ## Hosting boundary
 
-The production site uses the `tabiri-public-sites` project, a Compute Engine VM
-in `us-east1-b`, the `tabiri-web-backend` backend service, and the
-`tabirianalytics-map` HTTPS load balancer URL map. TLS terminates at the load
-balancer. The legacy `tabirianalytics-backend` backend bucket and
-`www.tabirianalytics.com` Cloud Storage bucket were retired in December 2026
-after a month without traffic; a final copy of the static site is archived at
+The production site uses the `tabiri-public-sites` project, the `tabiri-web`
+Cloud Run service in `us-east1` fronted by a serverless NEG on the
+`tabiri-web-backend` backend service, and the `tabirianalytics-map` HTTPS load
+balancer URL map. TLS terminates at the load balancer. The legacy
+`tabirianalytics-backend` backend bucket and `www.tabirianalytics.com` Cloud
+Storage bucket were retired in December 2026 after a month without traffic; a
+final copy of the static site is archived at
 `gs://tabiri-public-sites-releases/archives/www.tabirianalytics.com-static-site-2026-12-03.tar.gz`.
+The Compute Engine VM platform (SQLite on a persistent disk behind the same
+load balancer) was decommissioned in December 2026 after the Cloud Run
+migration.
 
 Cloud Storage serves files, not Go handlers or Go templates. This repository's
 contact, partner-contact, and newsletter POST handlers, signed form proofs, and
 Turnstile verification need a running Go backend. Uploading templates or rendering
 forms once does **not** provide working form submissions. A production Go
-deployment also needs persistent SQLite storage; an ephemeral instance filesystem
-is not sufficient. Terraform attaches the `tabiri-web-data` persistent disk for
-the database and schedules daily snapshots.
+deployment also needs durable storage for lead submissions, provided by the
+`tabiri-web-sql` Cloud SQL instance with automated backups and point-in-time
+recovery.
 
 ## Discovery files and health
 

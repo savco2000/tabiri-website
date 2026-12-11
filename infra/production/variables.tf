@@ -16,28 +16,10 @@ variable "zone" {
   default     = "us-east1-b"
 }
 
-variable "machine_type" {
-  description = "Compute Engine machine type for the single application VM."
-  type        = string
-  default     = "e2-micro"
-}
-
 variable "release_bucket_name" {
-  description = "Globally unique bucket containing versioned application releases."
+  description = "Globally unique bucket retaining historical release and site archives."
   type        = string
   default     = "tabiri-public-sites-releases"
-}
-
-variable "release_object" {
-  description = "Object path of the release archive in the release bucket."
-  type        = string
-  default     = "releases/tabiri-web.tar.gz"
-}
-
-variable "release_sha256" {
-  description = "Optional SHA-256 checksum for the release archive."
-  type        = string
-  default     = ""
 }
 
 variable "turnstile_site_key" {
@@ -50,12 +32,6 @@ variable "turnstile_allowed_hostnames" {
   description = "Comma-separated hostnames accepted in Turnstile responses."
   type        = string
   default     = "www.tabirianalytics.com,tabirianalytics.com"
-}
-
-variable "deploy_application" {
-  description = "Create the VM and attach it to the new backend service."
-  type        = bool
-  default     = false
 }
 
 variable "cloud_run_image" {

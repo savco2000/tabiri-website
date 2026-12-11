@@ -1,18 +1,3 @@
-resource "google_compute_health_check" "web" {
-  name                = "tabiri-web-health"
-  check_interval_sec  = 10
-  timeout_sec         = 5
-  healthy_threshold   = 2
-  unhealthy_threshold = 3
-
-  http_health_check {
-    port         = 4000
-    request_path = "/healthz"
-  }
-
-  depends_on = [google_project_service.required]
-}
-
 resource "google_compute_backend_service" "web" {
   name                  = "tabiri-web-backend"
   protocol              = "HTTP"
