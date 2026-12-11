@@ -65,30 +65,62 @@ resource "google_monitoring_alert_policy" "uptime_check_failed" {
   depends_on = [google_project_service.required]
 }
 
-resource "google_monitoring_alert_policy" "high_memory" {
-  count = var.deploy_application ? 1 : 0
-
+resource "google_monitoring_alert_policy" "cloud_run_server_errors" {
   project               = var.project_id
-  display_name          = "Tabiri web VM memory above 85%"
+  display_name          = "Tabiri web Cloud Run 5xx responses"
   combiner              = "OR"
   severity              = "WARNING"
   notification_channels = var.notification_channel_ids
 
   conditions {
-    display_name = "Memory usage remains high"
+    display_name = "Server error rate is elevated"
 
     condition_threshold {
       filter = <<-EOT
-        metric.type = "agent.googleapis.com/memory/percent_used"
-        AND resource.type = "gce_instance"
-        AND resource.labels.project_id = "${var.project_id}"
-        AND resource.labels.instance_id = "${google_compute_instance.web[0].instance_id}"
-        AND resource.labels.zone = "${var.zone}"
-        AND metric.labels.state = "used"
+        metric.type = "run.googleapis.com/request_count"
+        AND resource.type = "cloud_run_revision"
+        AND resource.labels.service_name = "${local.application_name}"
+        AND metric.labels.response_code_class = "5xx"
       EOT
 
       comparison      = "COMPARISON_GT"
-      threshold_value = 85
+      threshold_value = 0.02
+      duration        = "300s"
+
+      aggregations {
+        alignment_period     = "300s"
+        per_series_aligner   = "ALIGN_RATE"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+
+      trigger {
+        count = 1
+      }
+    }
+  }
+
+  depends_on = [google_project_service.required]
+}
+
+resource "google_monitoring_alert_policy" "cloud_sql_disk" {
+  project               = var.project_id
+  display_name          = "Tabiri web Cloud SQL disk above 80%"
+  combiner              = "OR"
+  severity              = "WARNING"
+  notification_channels = var.notification_channel_ids
+
+  conditions {
+    display_name = "Database disk utilization remains high"
+
+    condition_threshold {
+      filter = <<-EOT
+        metric.type = "cloudsql.googleapis.com/database/disk/utilization"
+        AND resource.type = "cloudsql_database"
+        AND resource.labels.database_id = "${var.project_id}:${google_sql_database_instance.web.name}"
+      EOT
+
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0.8
       duration        = "600s"
 
       aggregations {

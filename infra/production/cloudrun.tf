@@ -166,10 +166,10 @@ resource "google_cloud_run_v2_service" "web" {
   location            = var.region
   deletion_protection = true
 
-  # ALL during pre-cutover validation via the run.app URL; tighten to
-  # INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER after decommissioning the VM
-  # (Cloud Scheduler requests count as internal).
-  ingress = "INGRESS_TRAFFIC_ALL"
+  # Reachable through the load balancer and from internal Google sources;
+  # Cloud Scheduler's OIDC-authenticated queue-pump requests count as
+  # internal. Direct public access to the run.app URL is blocked.
+  ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
 
   template {
     service_account = google_service_account.run.email

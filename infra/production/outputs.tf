@@ -1,11 +1,6 @@
 output "application_backend_service" {
-  description = "Backend service to attach to the existing URL map after cutover approval."
+  description = "Backend service attached to the production URL map, serving Cloud Run."
   value       = google_compute_backend_service.web.self_link
-}
-
-output "data_disk" {
-  description = "Persistent disk that stores the SQLite database."
-  value       = google_compute_disk.data.self_link
 }
 
 output "release_bucket" {
