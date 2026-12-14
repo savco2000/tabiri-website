@@ -92,7 +92,7 @@
             <ol class="process-steps">
                 <li class="monitoring-step"><span class="process-step__number">01</span><div><h3 class="monitoring-step__heading">Collect Continuously</h3><p class="body-copy-small-compact">Centralize network and endpoint telemetry in Elastic Security for persistent visibility.</p></div></li>
                 <li class="monitoring-step"><span class="process-step__number">02</span><div><h3 class="monitoring-step__heading">Correlate and Triage</h3><p class="body-copy-small-compact">Preserve evidence, prioritize the investigations that matter, and leave unresolved decisions with experienced security engineers.</p></div></li>
-                <li class="monitoring-step"><span class="process-step__number">03</span><div><h3 class="monitoring-step__heading">Escalate or Contain</h3><p class="body-copy-small-compact">Follow agreed response policies, with human approval required for consequential restoration and recovery decisions.</p></div></li>
+                <li class="monitoring-step"><span class="process-step__number">03</span><div><h3 class="monitoring-step__heading">Escalate or Contain</h3><p class="body-copy-small-compact">Follow agreed response policies. Consequential actions require appropriate human approval; optional remediation stays in dry-run until your team authorizes live operation.</p></div></li>
             </ol>
         </article>
     </div>
@@ -103,7 +103,7 @@
     <div class="response-intro">
         <p class="eyebrow eyebrow--accent">Controlled Response Model</p>
         <h2 class="section-heading">Match the Response to the <span>Risk and Business Impact</span></h2>
-        <p class="response-intro__description">OpenClaw applies the monitoring and containment policy agreed with your team, escalating from observation to isolation or quarantine without treating every anomaly like a crisis.</p>
+        <p class="response-intro__description">Agentic SOC investigations begin with bounded, read-only evidence gathering; alert closure is a separate setting that can start off in shadow mode. Optional endpoint remediation is a later phase: the AI drafts actions from an approved catalogue, a named analyst approves each action, and nodes remain in dry-run until your team authorizes live operation.</p>
     </div>
     <div class="response-grid">
         <!-- Tier 1: Observational -->
@@ -164,35 +164,62 @@
         <div class="reasoning-layout">
             <div class="section-intro">
                 <p class="eyebrow eyebrow--accent">Human-Guided Analysis</p>
-                <h2 class="section-heading">Agentic Reasoning Engine</h2>
+                <h2 class="section-heading">Investigate at Machine Speed. <span>Decide with Human Judgment.</span></h2>
                 <p class="section-intro__description">
-                    Unlike isolated static alerts, OpenClaw correlates behavioral telemetry, usage patterns, and peer baselines to build incident context. Security engineers define the response boundaries and review escalated activity.
+                    Tabiri's Elastic-integrated Agentic SOC orchestrator groups alerts by host, conducts bounded, read-only investigations, and posts findings in Kibana cases. Reports cite only queries that actually ran, giving analysts evidence to review while they retain ownership of cases and response decisions.
                 </p>
             </div>
 
             <div class="feature-grid">
                 <article class="trust-card group">
                     <div class="card-heading-row">
-                        <div class="icon-tile icon-tile--primary"><span class="material-symbols-outlined icon-tile__symbol">monitoring</span></div>
-                        <h3 class="heading-medium"><span class="heading-medium__highlight">24/7 Telemetry</span></h3>
+                        <div class="icon-tile icon-tile--primary"><span class="material-symbols-outlined icon-tile__symbol">notifications_active</span></div>
+                        <h3 class="heading-medium"><span class="heading-medium__highlight">Host-Based Triage</span></h3>
                     </div>
-                    <p class="body-copy-small-compact">Continuous network and endpoint visibility managed through a centralized security workspace.</p>
+                    <p class="body-copy-small-compact">Review new Elastic alerts by host and produce a verdict with reasons. Alert closure can start off in shadow mode, then be limited to agreed rules and confidence thresholds.</p>
                 </article>
                 <article class="trust-card group">
                     <div class="card-heading-row">
                         <div class="icon-tile icon-tile--primary"><span class="material-symbols-outlined icon-tile__symbol">manage_search</span></div>
-                        <h3 class="heading-medium"><span class="heading-medium__highlight">Plain-Language SIEM</span></h3>
+                        <h3 class="heading-medium"><span class="heading-medium__highlight">Evidence-Linked Investigation</span></h3>
                     </div>
-                    <p class="body-copy-small-compact">Ask operational questions of SIEM data and receive evidence-linked answers without allowing the assistant to change alerts, cases, or hosts.</p>
+                    <p class="body-copy-small-compact">Use a closed set of read-only queries; reports cite only queries that ran and send inconclusive findings to analysts for review.</p>
                 </article>
                 <article class="trust-card group">
                     <div class="card-heading-row">
                         <div class="icon-tile icon-tile--primary"><span class="material-symbols-outlined icon-tile__symbol">fact_check</span></div>
-                        <h3 class="heading-medium"><span class="heading-medium__highlight">Reviewable Response</span></h3>
+                        <h3 class="heading-medium"><span class="heading-medium__highlight">Analyst-Owned Decisions</span></h3>
                     </div>
-                    <p class="body-copy-small-compact">Preserved evidence, documented actions, and clear escalation paths support investigation and accountability.</p>
+                    <p class="body-copy-small-compact">The orchestrator does not close cases or change hosts. Optional phase-two remediation uses approved actions and requires a named analyst's approval.</p>
                 </article>
             </div>
+        </div>
+    </div>
+</section>
+
+<!-- Inspectable Foundations and Commercial Capabilities -->
+<section class="content-section content-section--muted content-section--bordered" id="agentic-soc-foundations">
+    <div class="section-container">
+        <div class="section-intro section-intro--spacious">
+            <p class="eyebrow eyebrow--accent">Inspectable Foundations. Commercial Capabilities.</p>
+            <h2 class="section-heading">See What You Can Inspect. <span>Know What Tabiri Adds.</span></h2>
+            <p class="section-intro__description">Built on open-source agent runtime foundations and Agentic SOC Fleet research pioneered at Carnegie Mellon University Africa, the orchestrator's base ingestion code is available for security teams to inspect and audit before installation.</p>
+        </div>
+        <div class="feature-grid feature-grid--two-at-large">
+            <article class="trust-card-no-hover">
+                <div class="card-heading-row">
+                    <div class="icon-tile icon-tile--inline"><span class="material-symbols-outlined">terminal</span></div>
+                    <h3 class="heading-medium"><span class="heading-medium__highlight">Open Foundations</span></h3>
+                </div>
+                <p class="body-copy-small">The Agentic SOC Fleet is open-source research from the Upanzi Network at Carnegie Mellon University Africa. Tabiri Analytics is an independent company; this research relationship does not imply endorsement by CMU-Africa or the Upanzi Network.</p>
+            </article>
+            <article class="trust-card-no-hover">
+                <div class="card-heading-row">
+                    <div class="icon-tile icon-tile--inline"><span class="material-symbols-outlined">verified_user</span></div>
+                    <h3 class="heading-medium"><span class="heading-medium__highlight">Tabiri's Commercial Platform</span></h3>
+                </div>
+                <p class="body-copy-small">Tabiri adds proprietary security-analyst skill sets, industry-specific MITRE ATT&amp;CK remediation playbooks, and continuous adversarial guardrail updates.</p>
+            </article>
         </div>
     </div>
 </section>
