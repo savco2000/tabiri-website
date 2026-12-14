@@ -6,7 +6,17 @@ The application stores lead submissions in PostgreSQL. For local development
 and tests, run a PostgreSQL 18 server (matching Cloud SQL; use the
 [pgdg apt repository](https://wiki.postgresql.org/wiki/Apt) where the distro
 packages an older major) with a `tabiri` role (password `tabiri`)
-owning the `tabiri` (development) and `tabiri_test` (tests) databases:
+owning the `tabiri` (development) and `tabiri_test` (tests) databases.
+
+On Debian, start the local PostgreSQL 18 cluster if it is stopped and verify
+that it accepts connections:
+
+```bash
+sudo pg_ctlcluster 18 main start
+pg_isready -h 127.0.0.1 -p 5432
+```
+
+On a fresh cluster, create the application role and databases:
 
 ```bash
 sudo -u postgres psql \
