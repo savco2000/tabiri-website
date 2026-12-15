@@ -1,5 +1,16 @@
 # Copilot Instructions
 
+## Working Autonomously
+
+- For clear, in-scope requests, proceed without asking permission for routine
+	searches, edits, tests, and other reversible actions. Keep the work focused
+	and report the outcome.
+- Ask for clarification only when ambiguity could materially change the result,
+	user changes make the task unsafe or impossible, or an action is destructive,
+	externally consequential, or requires explicit approval.
+- Follow the Commit Workflow below for commits. This autonomy guidance does not
+	waive its commit-message approval or staged-change requirements.
+
 ## Development and Pull Requests
 
 - The user may make changes while on `main`. When they ask to create a commit,
