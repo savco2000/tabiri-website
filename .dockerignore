@@ -1,6 +1,7 @@
 .git
 .gitignore
 .gitmessage
+gha-creds-*.json
 node_modules
 client_source
 infra

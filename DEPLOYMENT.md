@@ -82,27 +82,82 @@ the first service deployment, add versions to `tabiri-turnstile-secret`,
 `tabiri-form-hmac-key`, and `tabiri-hubspot-private-app-token`, and set the
 production Turnstile site key in an untracked `terraform.tfvars`.
 
-### Releasing
+### CI and releases
 
-Releases are zero-downtime Cloud Run revision deployments:
+`.github/workflows/ci.yml` runs the Go tests against PostgreSQL 18, verifies
+modules, runs `go vet`, and builds the container on pull requests and pushes to
+`main`. A successful push to `main` or a manual run on `main` proceeds to the
+`production` environment. Configure its protection rules **before** enabling
+the workflow; require reviewers and restrict deployments to `main`. Without
+these rules, GitHub does not provide an approval gate. Protect `main` and
+require the CI test job to pass before merging.
 
-1. Build and push the image from the repository root:
+Before the first automated release:
 
-   ```bash
-   sha="$(git rev-parse --short HEAD)"
-   gcloud builds submit \
-     --tag "us-east1-docker.pkg.dev/tabiri-public-sites/tabiri-web/tabiri-web:${sha}"
-   ```
+1. Apply the Terraform foundation and create the initial Cloud Run service
+  using the manual process below. Provision the production secrets described
+  above. The release guard intentionally rejects service creation and other
+  infrastructure changes.
+2. Configure Google Workload Identity Federation for GitHub Actions and a
+  deployment service account. Map the GitHub OIDC claims and restrict the
+  provider to this repository's immutable `repository_id`, the `main` ref,
+  and the `production` environment. Grant the GitHub principal permission to
+  impersonate the service account; do not create a service-account key.
+3. Give the deployment identity Artifact Registry writer access to the web
+  repository, read and write access to the production state bucket, Cloud Run
+  update access, permission to act as the Cloud Run runtime service account,
+  permission to invalidate the URL map CDN cache, and the read permissions
+  needed for Terraform to refresh all production resources. Scope roles to the
+  individual resources where possible. Validate access with a Terraform plan.
+4. In the GitHub `production` environment, set variables
+  `GCP_WORKLOAD_IDENTITY_PROVIDER` (the full provider resource name) and
+  `GCP_DEPLOY_SERVICE_ACCOUNT` (the service-account email). Set the secret
+  `PRODUCTION_TFVARS_JSON` to a JSON object containing all production
+  Terraform variables that differ from their defaults, including the actual
+  `turnstile_site_key` and any `notification_channel_ids`. Do not include
+  `cloud_run_image`; the pipeline supplies it. Do not put application secret
+  values in this object.
 
-2. Set `cloud_run_image` in `terraform.tfvars` to the new tag.
-3. Review and apply the plan. Traffic shifts only after the new revision
-   passes its `/healthz` startup probe; schema migrations apply during
-   startup.
-4. If static assets changed, invalidate the CDN (see below).
+After approval, the workflow builds and pushes an image tagged with the full
+commit SHA, then plans and applies the exact pushed image digest. It rejects
+plans that change anything other than the existing Cloud Run service's image,
+including unknown changes and output changes. Resolve unrelated drift or
+infrastructure changes through a separately reviewed Terraform apply. A queued
+run checks that its commit is still the tip of `main` before building and
+again before applying; rerun CI on the current tip if it is superseded.
+Cloud Run's `/healthz` startup probe gates the revision, after which the
+workflow invalidates `/static/*` and checks the public `/health` endpoint.
+Schema migrations run at startup; a failed health check does not automatically
+roll back a deployment or a migration.
 
-Roll back by pointing `cloud_run_image` back at the previous tag and
-re-applying, or by shifting traffic to the previous revision in Cloud Run
-directly.
+The Go toolchain, container base images, PostgreSQL service, Terraform, Cloud
+SDK, provider lock file, and GitHub actions are pinned. Refresh these pins
+deliberately for security updates. Hosted runner and Docker implementation
+updates mean this is not a promise of byte-for-byte reproducible image builds;
+the digest ensures Terraform deploys the exact image built for that run.
+
+### Manual deployment and rollback
+
+For initial setup, build and push an image from the repository root:
+
+```bash
+image="us-east1-docker.pkg.dev/tabiri-public-sites/tabiri-web/tabiri-web"
+tag="$(git rev-parse HEAD)"
+gcloud auth configure-docker us-east1-docker.pkg.dev
+docker build --platform linux/amd64 -t "$image:$tag" .
+docker push "$image:$tag"
+docker image inspect "$image:$tag" --format '{{index .RepoDigests 0}}'
+```
+
+Use the printed immutable digest for `cloud_run_image` in the local production
+`terraform.tfvars`.
+Run `terraform -chdir=infra/production plan -out=production.tfplan`, review
+the complete plan, and apply it with
+`terraform -chdir=infra/production apply production.tfplan`. For a rollback,
+use the previous image digest. Invalidate the CDN afterward. Direct Cloud Run
+traffic changes can provide an emergency rollback but must be reconciled with
+Terraform before the next release. Database migrations may not be reversible;
+check migration compatibility before rolling back.
 
 The Cloud Run service accepts traffic only from the load balancer and
 internal Google sources; the `run.app` URL is not publicly reachable.
