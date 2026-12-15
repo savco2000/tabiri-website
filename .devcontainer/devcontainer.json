@@ -30,5 +30,6 @@
       "onAutoForward": "silent"
     }
   },
-  "postCreateCommand": "git config --global core.sshCommand /usr/local/bin/vscode-agent-ssh && git config --local user.name \"Savannah O. Kadima\" && git config --local user.email \"savannah.kadima@tabirianalytics.com\" && go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 && go mod download"
+  "postCreateCommand": "git config --global core.sshCommand /usr/local/bin/vscode-agent-ssh && git config --local user.name \"Savannah O. Kadima\" && git config --local user.email \"savannah.kadima@tabirianalytics.com\" && go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 && go mod download",
+  "postStartCommand": "bash .devcontainer/setup-postgres.sh"
 }
