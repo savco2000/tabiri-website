@@ -2,11 +2,18 @@
 
 ## Local development and CSS
 
-The application stores lead submissions in PostgreSQL. For local development
-and tests, run a PostgreSQL 18 server (matching Cloud SQL; use the
+The application stores lead submissions in PostgreSQL. The Dev Container
+installs PostgreSQL 18 (matching Cloud SQL) and starts it whenever the
+container starts. It creates the `tabiri` role (password `tabiri`) and the
+`tabiri` and `tabiri_test` databases if they do not already exist. Rebuild the
+Dev Container after pulling these changes. Existing roles and databases are not
+reset; startup fails if their credentials or ownership conflict with the local
+configuration. Database data stored in the container is lost on rebuild unless
+backed up separately.
+
+Outside the Dev Container, install PostgreSQL 18 (use the
 [pgdg apt repository](https://wiki.postgresql.org/wiki/Apt) where the distro
-packages an older major) with a `tabiri` role (password `tabiri`)
-owning the `tabiri` (development) and `tabiri_test` (tests) databases.
+packages an older major) and configure the same role and databases.
 
 On Debian, start the local PostgreSQL 18 cluster if it is stopped and verify
 that it accepts connections:
